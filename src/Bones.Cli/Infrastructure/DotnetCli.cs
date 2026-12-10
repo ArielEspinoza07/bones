@@ -54,6 +54,9 @@ public sealed class DotnetCli(RepositoryLayout layout) : IDotnetCli
     public Task AddToSolutionAsync(string solutionFile, string projectFile, string solutionFolder, CancellationToken ct) =>
         RunAsync(ct, "sln", solutionFile, "add", projectFile, "--solution-folder", solutionFolder);
 
+    public Task RemoveFromSolutionAsync(string solutionFile, string projectFile, CancellationToken ct) =>
+        RunAsync(ct, "sln", solutionFile, "remove", projectFile);
+
     public Task AddProjectReferenceAsync(string fromProjectFile, string toProjectFile, CancellationToken ct) =>
         RunAsync(ct, "add", fromProjectFile, "reference", toProjectFile);
 

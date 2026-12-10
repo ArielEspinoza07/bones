@@ -8,6 +8,7 @@ public sealed record AddProjectResult(string ProjectFile, string? TestsProjectFi
 
 /// <summary>
 /// Creates a production project in src/ and, unless told otherwise, its test project in tests/.
+/// Either both are created and added to the solution, or nothing is left behind.
 /// </summary>
 public sealed class AddProject(RepositoryLayout layout, RepositoryState state, IDotnetCli dotnet, AddTests addTests)
 {
@@ -15,7 +16,7 @@ public sealed class AddProject(RepositoryLayout layout, RepositoryState state, I
     {
         var solutionFile = state.FindSolutionFile();
 
-        // Validate everything up front so a failure never leaves half a project behind.
+        // Validate everything up front so a failure is reported before anything is created.
         var projectDir = layout.SrcDir(name);
         if (Directory.Exists(projectDir))
             throw new BonesException($"Project '{name}' already exists at '{projectDir}'.");
@@ -24,13 +25,40 @@ public sealed class AddProject(RepositoryLayout layout, RepositoryState state, I
             throw new BonesException($"Test project '{name.TestsName}' already exists at '{layout.TestsDir(name)}'.");
 
         var projectFile = layout.SrcProjectFile(name);
+        var addedToSolution = false;
 
         Directory.CreateDirectory(projectDir);
-        await File.WriteAllTextAsync(projectFile, Templates.ProductionProject, ct);
-        await dotnet.AddToSolutionAsync(solutionFile, projectFile, "src", ct);
+        try
+        {
+            await File.WriteAllTextAsync(projectFile, Templates.ProductionProject, ct);
+            await dotnet.AddToSolutionAsync(solutionFile, projectFile, "src", ct);
+            addedToSolution = true;
 
-        var testsProjectFile = withTests ? await addTests.ExecuteAsync(name, ct) : null;
+            var testsProjectFile = withTests ? await addTests.ExecuteAsync(name, ct) : null;
 
-        return new AddProjectResult(projectFile, testsProjectFile);
+            return new AddProjectResult(projectFile, testsProjectFile);
+        }
+        catch (Exception failure)
+        {
+            // AddTests cleans up after itself; undo what this use case did. Not cancellable:
+            // a Ctrl+C must still leave a consistent repository.
+            try
+            {
+                if (addedToSolution)
+                    await dotnet.RemoveFromSolutionAsync(solutionFile, projectFile, CancellationToken.None);
+            }
+            catch (BonesException cleanupFailure)
+            {
+                throw new BonesException(
+                    $"{failure.Message}{Environment.NewLine}"
+                    + $"Cleanup also failed: remove '{projectFile}' from '{solutionFile}' manually. {cleanupFailure.Message}");
+            }
+            finally
+            {
+                Directory.Delete(projectDir, recursive: true);
+            }
+
+            throw;
+        }
     }
 }

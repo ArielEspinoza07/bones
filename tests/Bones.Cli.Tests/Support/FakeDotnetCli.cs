@@ -9,6 +9,7 @@ public sealed record CreatedSolution(SolutionName Name);
 public sealed record CreatedGitignore;
 public sealed record CreatedEditorConfig;
 public sealed record AddedToSolution(string SolutionFile, string ProjectFile, string SolutionFolder);
+public sealed record RemovedFromSolution(string SolutionFile, string ProjectFile);
 public sealed record AddedProjectReference(string FromProjectFile, string ToProjectFile);
 public sealed record AddedPackage(string ProjectFile, PackageId Package, string? Version);
 
@@ -49,16 +50,25 @@ public sealed class FakeDotnetCli : IDotnetCli
     public Task AddToSolutionAsync(string solutionFile, string projectFile, string solutionFolder, CancellationToken ct) =>
         Record(new AddedToSolution(solutionFile, projectFile, solutionFolder));
 
+    public Task RemoveFromSolutionAsync(string solutionFile, string projectFile, CancellationToken ct) =>
+        Record(new RemovedFromSolution(solutionFile, projectFile));
+
     public Task AddProjectReferenceAsync(string fromProjectFile, string toProjectFile, CancellationToken ct) =>
         Record(new AddedProjectReference(fromProjectFile, toProjectFile));
 
     public Task AddPackageAsync(string projectFile, PackageId package, string? version, CancellationToken ct) =>
         Record(new AddedPackage(projectFile, package, version));
 
+    /// <summary>When it matches a call, that call is recorded and then fails like an SDK error.</summary>
+    public Func<object, bool> FailWhen { get; set; } = _ => false;
+
     private Task Record(object call)
     {
         _calls.Add(call);
-        return Task.CompletedTask;
+
+        return FailWhen(call)
+            ? Task.FromException(new BonesException($"Simulated SDK failure on {call}."))
+            : Task.CompletedTask;
     }
 
     private Task<T> Record<T>(object call, T result)

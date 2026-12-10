@@ -24,6 +24,8 @@ public interface IDotnetCli
 
     Task AddToSolutionAsync(string solutionFile, string projectFile, string solutionFolder, CancellationToken ct);
 
+    Task RemoveFromSolutionAsync(string solutionFile, string projectFile, CancellationToken ct);
+
     Task AddProjectReferenceAsync(string fromProjectFile, string toProjectFile, CancellationToken ct);
 
     /// <param name="version">Exact version, or <c>null</c> to let NuGet resolve the latest stable one.</param>

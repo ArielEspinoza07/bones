@@ -29,6 +29,19 @@ public sealed class AddTestsTests : IDisposable
     }
 
     [Fact]
+    public async Task Removes_the_test_project_when_it_cannot_be_added_to_the_solution()
+    {
+        _repo.WithSolution();
+        var productionProject = _repo.WithProductionProject("Acme.Billing");
+        _dotnet.FailWhen = call => call is AddedToSolution;
+
+        await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, Ct));
+
+        Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
+        Assert.True(File.Exists(productionProject));
+    }
+
+    [Fact]
     public async Task Rejects_a_missing_production_project()
     {
         _repo.WithSolution();

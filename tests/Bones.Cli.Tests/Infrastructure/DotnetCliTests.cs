@@ -64,5 +64,21 @@ public sealed class DotnetCliTests : IDisposable
         Assert.True(File.Exists(_repo.Layout.SolutionFile(name)));
     }
 
+    [Fact]
+    public async Task Adds_and_removes_a_project_from_the_solution()
+    {
+        var name = SolutionName.Parse("Acme");
+        await Sut.NewSolutionAsync(name, Ct);
+        var solution = _repo.Layout.SolutionFile(name);
+        var project = _repo.WithFile(Path.Combine("src", "Acme.Billing", "Acme.Billing.csproj"),
+            """<Project Sdk="Microsoft.NET.Sdk" />""");
+
+        await Sut.AddToSolutionAsync(solution, project, "src", Ct);
+        Assert.Contains("Acme.Billing.csproj", File.ReadAllText(solution));
+
+        await Sut.RemoveFromSolutionAsync(solution, project, Ct);
+        Assert.DoesNotContain("Acme.Billing.csproj", File.ReadAllText(solution));
+    }
+
     public void Dispose() => _repo.Dispose();
 }

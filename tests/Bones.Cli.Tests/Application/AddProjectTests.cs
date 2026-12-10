@@ -84,6 +84,66 @@ public sealed class AddProjectTests : IDisposable
     }
 
     [Fact]
+    public async Task Removes_the_project_when_it_cannot_be_added_to_the_solution()
+    {
+        _repo.WithSolution();
+        _dotnet.FailWhen = call => call is AddedToSolution { SolutionFolder: "src" };
+
+        await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, withTests: true, Ct));
+
+        Assert.False(Directory.Exists(_repo.Layout.SrcDir(_billing)));
+        Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
+        Assert.DoesNotContain(_dotnet.Calls, call => call is RemovedFromSolution);
+    }
+
+    [Fact]
+    public async Task Rolls_back_the_production_project_when_the_test_project_fails()
+    {
+        var solution = _repo.WithSolution();
+        _dotnet.FailWhen = call => call is AddedToSolution { SolutionFolder: "tests" };
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, withTests: true, Ct));
+
+        var projectFile = _repo.Layout.SrcProjectFile(_billing);
+        Assert.StartsWith("Simulated SDK failure", ex.Message);
+        Assert.False(Directory.Exists(_repo.Layout.SrcDir(_billing)));
+        Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
+        Assert.Equal(new RemovedFromSolution(solution, projectFile), _dotnet.Calls[^1]);
+    }
+
+    [Fact]
+    public async Task Reports_a_failed_rollback_so_the_solution_can_be_fixed_manually()
+    {
+        _repo.WithSolution();
+        _dotnet.FailWhen = call => call is AddedToSolution { SolutionFolder: "tests" } or RemovedFromSolution;
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, withTests: true, Ct));
+
+        Assert.Contains("Cleanup also failed", ex.Message);
+        Assert.Contains(_repo.Layout.SrcProjectFile(_billing), ex.Message);
+        Assert.False(Directory.Exists(_repo.Layout.SrcDir(_billing)));
+    }
+
+    [Fact]
+    public async Task Rolls_back_when_canceled_midway()
+    {
+        var solution = _repo.WithSolution();
+        using var cts = new CancellationTokenSource();
+        _dotnet.FailWhen = call =>
+        {
+            if (call is AddedToSolution { SolutionFolder: "src" })
+                cts.Cancel();
+            return false;
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Sut.ExecuteAsync(_billing, withTests: true, cts.Token));
+
+        Assert.False(Directory.Exists(_repo.Layout.SrcDir(_billing)));
+        Assert.Equal(new RemovedFromSolution(solution, _repo.Layout.SrcProjectFile(_billing)), _dotnet.Calls[^1]);
+    }
+
+    [Fact]
     public async Task Requires_an_initialized_repository()
     {
         var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, withTests: true, Ct));

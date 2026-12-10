@@ -5,6 +5,7 @@ namespace Bones.Cli.Application;
 
 /// <summary>
 /// Creates tests/X.Tests for an existing production project src/X and adds it to the solution.
+/// If adding it to the solution fails, the created directory is removed.
 /// </summary>
 public sealed class AddTests(RepositoryLayout layout, RepositoryState state, IDotnetCli dotnet)
 {
@@ -22,8 +23,16 @@ public sealed class AddTests(RepositoryLayout layout, RepositoryState state, IDo
         var reference = Path.GetRelativePath(testsDir, productionProjectFile);
 
         Directory.CreateDirectory(testsDir);
-        await File.WriteAllTextAsync(testsProjectFile, Templates.TestProject(reference), ct);
-        await dotnet.AddToSolutionAsync(solutionFile, testsProjectFile, "tests", ct);
+        try
+        {
+            await File.WriteAllTextAsync(testsProjectFile, Templates.TestProject(reference), ct);
+            await dotnet.AddToSolutionAsync(solutionFile, testsProjectFile, "tests", ct);
+        }
+        catch
+        {
+            Directory.Delete(testsDir, recursive: true);
+            throw;
+        }
 
         return testsProjectFile;
     }
