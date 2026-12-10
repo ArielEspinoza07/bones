@@ -46,7 +46,7 @@ test project is noticed in CI.
 | `bones add tests <name>` | Creates the test project for an existing project created with `--no-tests`. Also works in repositories not created by bones, as long as `tests/Directory.Build.props` provides the test framework. |
 | `bones add test-framework` | For repositories not created by bones: writes `tests/Directory.Build.props` (xunit.v3 on Microsoft.Testing.Platform), pins the test package versions in `Directory.Packages.props` and sets the test runner in `global.json`. Requires central package management and refuses to run when `tests/` already has projects, since the shared settings would change their framework. |
 | `bones add reference <from> <to>` | Adds a project reference between two projects in `src/`. |
-| `bones add package <id> -p <project> [--version <v>]` | Adds a NuGet package. `-p Acme.Billing` targets `src/`, `-p Acme.Billing.Tests` targets `tests/`. Without `--version` the latest stable version is used. |
+| `bones add package <id> -p <project> [--version <v>] [--force]` | Adds a NuGet package. `-p Acme.Billing` targets `src/`, `-p Acme.Billing.Tests` targets `tests/`. Without `--version` it uses the version already pinned in `Directory.Packages.props`, or the latest stable one. A different `--version` than the pinned one would change it for every project, so bones refuses unless you pass `--force`. |
 
 Run `bones <command> --help` for details.
 

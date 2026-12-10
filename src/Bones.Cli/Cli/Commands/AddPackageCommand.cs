@@ -18,21 +18,37 @@ internal static class AddPackageCommand
             ProjectTarget.Parse);
         var versionOpt = new Option<string>("--version")
         {
-            Description = "Exact package version (default: latest stable)",
+            Description = "Exact package version (default: the version pinned centrally, or the latest stable)",
+        };
+        var forceOpt = new Option<bool>("--force")
+        {
+            Description = "Allow changing the version pinned in Directory.Packages.props for every project",
         };
 
-        var command = new Command("package", "Add a NuGet package to a project") { packageArg, projectOpt, versionOpt };
+        var command = new Command("package", "Add a NuGet package to a project")
+        {
+            packageArg,
+            projectOpt,
+            versionOpt,
+            forceOpt,
+        };
 
         command.SetAction(async (parseResult, ct) =>
         {
             var package = parseResult.GetRequiredValue(packageArg);
             var target = parseResult.GetRequiredValue(projectOpt);
-            var version = parseResult.GetValue(versionOpt);
 
-            await services.GetRequiredService<AddPackage>().ExecuteAsync(package, version, target, ct);
+            var result = await services.GetRequiredService<AddPackage>().ExecuteAsync(
+                package, parseResult.GetValue(versionOpt), target, parseResult.GetValue(forceOpt), ct);
 
-            await parseResult.InvocationConfiguration.Output.WriteLineAsync(
-                $"Added {package} {version ?? "(latest)"} to '{target}'.");
+            var output = parseResult.InvocationConfiguration.Output;
+            var version = result.Version is null ? "" : $" {result.Version}";
+            await output.WriteLineAsync($"Added {package}{version} to '{target}'.");
+
+            if (result.PreviousCentralVersion is not null)
+                await output.WriteLineAsync(
+                    $"Central version of {package} changed from {result.PreviousCentralVersion} to {result.Version} "
+                    + "for every project that references it.");
         });
 
         return command;

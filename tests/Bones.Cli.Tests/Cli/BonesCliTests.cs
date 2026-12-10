@@ -68,7 +68,8 @@ public sealed class BonesCliTests : IDisposable
 
         Assert.Equal(0, exitCode);
         Assert.Equal([new AddedPackage(testsProject, PackageId.Parse("NSubstitute"), null)], _dotnet.Calls);
-        Assert.Contains("Added NSubstitute (latest) to 'Acme.Billing.Tests'.", output);
+        // The fake SDK writes no version, so bones reports none instead of claiming one.
+        Assert.Contains("Added NSubstitute to 'Acme.Billing.Tests'.", output);
     }
 
     [Fact]
@@ -76,10 +77,39 @@ public sealed class BonesCliTests : IDisposable
     {
         var project = _repo.WithProductionProject("Acme.Billing");
 
-        var (exitCode, _, _) = await Run("add", "package", "Serilog", "--project", "Acme.Billing", "--version", "4.2.0");
+        var (exitCode, output, _) = await Run("add", "package", "Serilog", "--project", "Acme.Billing", "--version", "4.2.0");
 
         Assert.Equal(0, exitCode);
         Assert.Equal([new AddedPackage(project, PackageId.Parse("Serilog"), "4.2.0")], _dotnet.Calls);
+        Assert.Contains("Added Serilog 4.2.0 to 'Acme.Billing'.", output);
+    }
+
+    [Fact]
+    public async Task Add_package_refuses_to_change_a_central_pin_without_force()
+    {
+        _repo.WithProductionProject("Acme.Billing");
+        PinSerilogCentrally("3.1.1");
+
+        var (exitCode, _, error) = await Run("add", "package", "Serilog", "-p", "Acme.Billing", "--version", "4.2.0");
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("Error: Serilog is pinned to 3.1.1", error);
+        Assert.Empty(_dotnet.Calls);
+    }
+
+    [Fact]
+    public async Task Add_package_with_force_reports_the_changed_central_pin()
+    {
+        _repo.WithProductionProject("Acme.Billing");
+        PinSerilogCentrally("3.1.1");
+        _dotnet.WhenPackageAdded = call => PinSerilogCentrally(call.Version!);
+
+        var (exitCode, output, _) = await Run(
+            "add", "package", "Serilog", "-p", "Acme.Billing", "--version", "4.2.0", "--force");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Added Serilog 4.2.0 to 'Acme.Billing'.", output);
+        Assert.Contains("Central version of Serilog changed from 3.1.1 to 4.2.0 for every project", output);
     }
 
     [Fact]
@@ -139,6 +169,15 @@ public sealed class BonesCliTests : IDisposable
         Assert.StartsWith("Error: No solution file found", error);
         Assert.DoesNotContain("   at ", error);
     }
+
+    private void PinSerilogCentrally(string version) =>
+        _repo.WithFile("Directory.Packages.props", $"""
+            <Project>
+              <ItemGroup>
+                <PackageVersion Include="Serilog" Version="{version}" />
+              </ItemGroup>
+            </Project>
+            """);
 
     private async Task<(int ExitCode, string Output, string Error)> Run(params string[] args)
     {

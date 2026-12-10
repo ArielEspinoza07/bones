@@ -56,8 +56,15 @@ public sealed class FakeDotnetCli : IDotnetCli
     public Task AddProjectReferenceAsync(string fromProjectFile, string toProjectFile, CancellationToken ct) =>
         Record(new AddedProjectReference(fromProjectFile, toProjectFile));
 
-    public Task AddPackageAsync(string projectFile, PackageId package, string? version, CancellationToken ct) =>
-        Record(new AddedPackage(projectFile, package, version));
+    public Task AddPackageAsync(string projectFile, PackageId package, string? version, CancellationToken ct)
+    {
+        var call = new AddedPackage(projectFile, package, version);
+        WhenPackageAdded?.Invoke(call);
+        return Record(call);
+    }
+
+    /// <summary>Simulates what the SDK writes to disk when a package is added.</summary>
+    public Action<AddedPackage>? WhenPackageAdded { get; set; }
 
     /// <summary>When it matches a call, that call is recorded and then fails like an SDK error.</summary>
     public Func<object, bool> FailWhen { get; set; } = _ => false;

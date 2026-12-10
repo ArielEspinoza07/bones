@@ -130,6 +130,29 @@ public sealed class GeneratedRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Central_package_versions_only_change_on_purpose()
+    {
+        await Bones("init", "Acme");
+        await Bones("add", "project", "Acme.A", "--no-tests");
+        await Bones("add", "project", "Acme.B", "--no-tests");
+        await Bones("add", "package", "Serilog", "-p", "Acme.A", "--version", "3.1.1");
+
+        // Without --version the SDK keeps the pin; bones must report it instead of "latest".
+        var reuse = await Bones("add", "package", "Serilog", "-p", "Acme.B");
+        Assert.Contains("Added Serilog 3.1.1 to 'Acme.B'.", reuse);
+
+        // A different version would silently move Acme.A as well.
+        var (exitCode, _, error) = await RunBones("add", "package", "Serilog", "-p", "Acme.B", "--version", "4.2.0");
+        Assert.Equal(1, exitCode);
+        Assert.Contains("pinned to 3.1.1", error);
+        Assert.Contains("""<PackageVersion Include="Serilog" Version="3.1.1" />""", File.ReadAllText(_repo.Layout.PackagesPropsFile));
+
+        var forced = await Bones("add", "package", "Serilog", "-p", "Acme.B", "--version", "4.2.0", "--force");
+        Assert.Contains("Central version of Serilog changed from 3.1.1 to 4.2.0", forced);
+        Assert.Contains("""<PackageVersion Include="Serilog" Version="4.2.0" />""", File.ReadAllText(_repo.Layout.PackagesPropsFile));
+    }
+
+    [Fact]
     public async Task Adding_a_package_records_its_version_centrally()
     {
         await Bones("init", "Acme");
@@ -144,7 +167,15 @@ public sealed class GeneratedRepositoryTests : IDisposable
         Assert.DoesNotContain("Label=", packagesProps); // the SDK appends to the first group, whatever its label
     }
 
-    private async Task Bones(params string[] args)
+    private async Task<string> Bones(params string[] args)
+    {
+        var (exitCode, output, error) = await RunBones(args);
+
+        Assert.True(exitCode == 0, $"'bones {string.Join(' ', args)}' failed ({exitCode}):\n{output}{error}");
+        return output;
+    }
+
+    private async Task<(int ExitCode, string Output, string Error)> RunBones(params string[] args)
     {
         await using var services = new ServiceCollection().AddBones(_repo.Root).BuildServiceProvider();
         var output = new StringWriter();
@@ -152,7 +183,7 @@ public sealed class GeneratedRepositoryTests : IDisposable
 
         var exitCode = await BonesCli.RunAsync(args, services, output, error, Ct);
 
-        Assert.True(exitCode == 0, $"'bones {string.Join(' ', args)}' failed ({exitCode}):\n{output}{error}");
+        return (exitCode, output.ToString(), error.ToString());
     }
 
     private async Task<string> Dotnet(params string[] args)
