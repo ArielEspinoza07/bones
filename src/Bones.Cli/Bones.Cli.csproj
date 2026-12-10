@@ -11,6 +11,10 @@
     <Description>CLI for creating the skeleton of .NET repositories (single- or multi-package)</Description>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/ArielEspinoza07/bones</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/ArielEspinoza07/bones.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>

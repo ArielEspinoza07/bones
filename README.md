@@ -1,5 +1,7 @@
 # bones
 
+[![CI](https://github.com/ArielEspinoza07/bones/actions/workflows/ci.yml/badge.svg)](https://github.com/ArielEspinoza07/bones/actions/workflows/ci.yml)
+
 A .NET global tool that scaffolds the skeleton of .NET repositories — single- or multi-package — following the
 conventions most .NET libraries use: `src/` + `tests/`, one test project per package, central package management
 and shared build settings.
@@ -9,6 +11,8 @@ and shared build settings.
 bones is not published on NuGet yet. Build and install it from source:
 
 ```bash
+git clone https://github.com/ArielEspinoza07/bones.git
+cd bones
 dotnet pack src/Bones.Cli -c Release -o artifacts
 dotnet tool install --global Bones.Cli --add-source ./artifacts
 ```
