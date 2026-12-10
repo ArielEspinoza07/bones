@@ -35,6 +35,9 @@ public sealed class TempRepository : IDisposable
         return Layout.TestsProjectFile(projectName);
     }
 
+    /// <summary>The root build settings 'bones init' writes; required before bones creates projects.</summary>
+    public string WithBuildProps() => WithFile("Directory.Build.props", "<Project />");
+
     /// <summary>The shared test settings 'bones init' writes; required before bones creates test projects.</summary>
     public string WithTestsBuildProps() =>
         WithFile(Path.Combine("tests", "Directory.Build.props"), "<Project />");

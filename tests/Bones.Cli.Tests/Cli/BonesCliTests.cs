@@ -14,12 +14,18 @@ public sealed class BonesCliTests : IDisposable
     private readonly TempRepository _repo = new();
     private readonly FakeDotnetCli _dotnet = new();
 
-    public BonesCliTests() => _repo.WithTestsBuildProps();
+    public BonesCliTests()
+    {
+        _repo.WithBuildProps();
+        _repo.WithTestsBuildProps();
+    }
 
     [Fact]
     public async Task Init_reports_written_files_and_the_solution()
     {
-        File.Delete(_repo.Layout.TestsBuildPropsFile); // init runs on an empty directory
+        // init runs on an empty directory
+        File.Delete(_repo.Layout.BuildPropsFile);
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
 
         var (exitCode, output, _) = await Run("init", "Acme");
 

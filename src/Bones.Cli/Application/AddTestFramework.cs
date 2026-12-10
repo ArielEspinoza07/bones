@@ -29,10 +29,7 @@ public sealed class AddTestFramework(RepositoryLayout layout, RepositoryState st
     {
         state.FindSolutionFile();
 
-        if (!File.Exists(layout.BuildPropsFile))
-            throw new BonesException(
-                $"'{layout.BuildPropsFile}' not found. tests/Directory.Build.props imports it, and projects created "
-                + "by bones take their target framework from it.");
+        state.RequireBuildProps();
 
         if (!File.Exists(layout.PackagesPropsFile))
             throw new BonesException(

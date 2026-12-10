@@ -12,7 +12,11 @@ public sealed class AddProjectTests : IDisposable
     private readonly FakeDotnetCli _dotnet = new();
     private readonly ProjectName _billing = ProjectName.Parse("Acme.Billing");
 
-    public AddProjectTests() => _repo.WithTestsBuildProps();
+    public AddProjectTests()
+    {
+        _repo.WithBuildProps();
+        _repo.WithTestsBuildProps();
+    }
 
     private AddProject Sut => new(
         _repo.Layout, _repo.State, _dotnet, new AddTests(_repo.Layout, _repo.State, _dotnet));
@@ -81,6 +85,22 @@ public sealed class AddProjectTests : IDisposable
 
         await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, withTests: true, Ct));
 
+        Assert.False(Directory.Exists(_repo.Layout.SrcDir(_billing)));
+        Assert.Empty(_dotnet.Calls);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Requires_the_root_build_settings_before_creating_anything(bool withTests)
+    {
+        _repo.WithSolution();
+        File.Delete(_repo.Layout.BuildPropsFile);
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, withTests, Ct));
+
+        Assert.Contains("Directory.Build.props' not found", ex.Message);
+        Assert.Contains("<TargetFramework>", ex.Message);
         Assert.False(Directory.Exists(_repo.Layout.SrcDir(_billing)));
         Assert.Empty(_dotnet.Calls);
     }

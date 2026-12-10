@@ -17,6 +17,8 @@ public sealed class AddProject(RepositoryLayout layout, RepositoryState state, I
         var solutionFile = state.FindSolutionFile();
 
         // Validate everything up front so a failure is reported before anything is created.
+        state.RequireBuildProps();
+
         var projectDir = layout.SrcDir(name);
         if (Directory.Exists(projectDir))
             throw new BonesException($"Project '{name}' already exists at '{projectDir}'.");
