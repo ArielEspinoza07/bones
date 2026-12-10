@@ -97,7 +97,10 @@ dotnet test                                              # all tests, including 
 dotnet test -- --filter-not-trait "Category=EndToEnd"    # fast tests only (no SDK runs, no network)
 ```
 
-End-to-end tests run bones against the real SDK in a temporary directory and require NuGet access.
+End-to-end tests run bones against the real SDK in a temporary directory and require NuGet and GitHub access.
+
+Releases use the same workflows bones generates: pushing a tag such as `v0.1.0` builds, tests and publishes that
+version to GitHub Packages and nuget.org, then creates a GitHub release.
 
 The code follows a light clean architecture inside a single project:
 

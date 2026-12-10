@@ -21,9 +21,11 @@ jobs:
       DOTNET_NOLOGO: true
 
     steps:
-      - uses: actions/checkout@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v6
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -32,6 +34,9 @@ jobs:
 
       - name: Build
         run: dotnet build --no-restore --configuration Release
+
+      - name: Check code formatting
+        run: dotnet format --verify-no-changes --no-restore
 
       # Includes the end-to-end tests: they generate a repository with the real SDK and NuGet.
       - name: Test
