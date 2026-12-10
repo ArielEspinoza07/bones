@@ -1,5 +1,90 @@
 # bones
 
-CLI for creating the skeleton of .NET repositories (single- or multi-package).
+A .NET global tool that scaffolds the skeleton of .NET repositories — single- or multi-package — following the
+conventions most .NET libraries use: `src/` + `tests/`, one test project per package, central package management
+and shared build settings.
 
-> Work in progress.
+## Install
+
+bones is not published on NuGet yet. Build and install it from source:
+
+```bash
+dotnet pack src/Bones.Cli -c Release -o artifacts
+dotnet tool install --global Bones.Cli --add-source ./artifacts
+```
+
+Requires the .NET 10 SDK or later.
+
+## Usage
+
+```bash
+mkdir acme && cd acme
+
+bones init Acme
+bones add project Acme.Billing.Abstractions --no-tests
+bones add project Acme.Billing
+bones add reference Acme.Billing Acme.Billing.Abstractions
+bones add package Serilog -p Acme.Billing
+bones add package NSubstitute -p Acme.Billing.Tests
+
+dotnet build
+dotnet test
+```
+
+Until the first test is written, `dotnet test` exits with code 8 ("zero tests ran"). That is the
+[Microsoft.Testing.Platform](https://aka.ms/testingplatform/exitcodes) default and is left on purpose, so an empty
+test project is noticed in CI.
+
+| Command | What it does |
+|---|---|
+| `bones init <name> [--force]` | Creates the repository structure and the solution. Keeps existing files unless `--force` is passed; refuses to run if a solution already exists. |
+| `bones add project <name> [--no-tests]` | Creates `src/<name>` and `tests/<name>.Tests`, and adds both to the solution. `--no-tests` skips the test project, e.g. for abstractions-only packages. |
+| `bones add tests <name>` | Creates the test project for an existing project created with `--no-tests`. |
+| `bones add reference <from> <to>` | Adds a project reference between two projects in `src/`. |
+| `bones add package <id> -p <project> [--version <v>]` | Adds a NuGet package. `-p Acme.Billing` targets `src/`, `-p Acme.Billing.Tests` targets `tests/`. Without `--version` the latest stable version is used. |
+
+Run `bones <command> --help` for details.
+
+## What gets generated
+
+```
+acme/
+├─ Acme.slnx
+├─ global.json                # installed SDK + Microsoft.Testing.Platform runner
+├─ Directory.Build.props      # target framework, nullable, implicit usings, warnings as errors
+├─ Directory.Packages.props   # central package management: every version lives here
+├─ .gitignore, .editorconfig  # from the SDK templates
+├─ README.md
+├─ src/
+│  └─ Acme.Billing/
+│     └─ Acme.Billing.csproj
+└─ tests/
+   ├─ Directory.Build.props   # imports the root props, adds xunit.v3 and code coverage
+   └─ Acme.Billing.Tests/
+      └─ Acme.Billing.Tests.csproj
+```
+
+Nothing is pinned inside bones: the target framework comes from the installed SDK, and test package versions are
+resolved from your configured NuGet sources (including private feeds in `nuget.config`) when you run `bones init`.
+
+Project files stay minimal — shared settings and test packages live in the `Directory.*.props` files, so a new
+test project is just a `ProjectReference`.
+
+## Development
+
+```bash
+dotnet build
+dotnet test                                              # all tests, including end-to-end
+dotnet test -- --filter-not-trait "Category=EndToEnd"    # fast tests only (no SDK runs, no network)
+```
+
+End-to-end tests run bones against the real SDK in a temporary directory and require NuGet access.
+
+The code follows a light clean architecture inside a single project:
+
+| Folder | Responsibility |
+|---|---|
+| `Domain/` | Value objects and repository conventions. No I/O. |
+| `Application/` | Use cases. Talk to the SDK only through `IDotnetCli`. |
+| `Infrastructure/` | `DotnetCli`, the process-based SDK adapter. |
+| `Cli/` | Command definitions, dependency injection and error reporting. |

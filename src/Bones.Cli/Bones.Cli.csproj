@@ -9,7 +9,12 @@
     <Version>1.0.0</Version>
     <Authors>Ariel Espinoza</Authors>
     <Description>CLI for creating the skeleton of .NET repositories (single- or multi-package)</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
