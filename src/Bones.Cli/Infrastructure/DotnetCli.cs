@@ -1,5 +1,3 @@
-using System.ComponentModel;
-using System.Diagnostics;
 using System.Text.Json;
 using Bones.Cli.Application.Ports;
 using Bones.Cli.Domain;
@@ -10,8 +8,10 @@ namespace Bones.Cli.Infrastructure;
 /// Runs the dotnet executable from the repository root, so global.json selects the SDK.
 /// Output is captured and only surfaced when a command fails.
 /// </summary>
-public sealed class DotnetCli(RepositoryLayout layout) : IDotnetCli
+public sealed class DotnetCli(ProcessRunner runner, RepositoryLayout layout) : IDotnetCli
 {
+    private static readonly Dictionary<string, string> Environment = new() { ["DOTNET_NOLOGO"] = "1" };
+
     public async Task<SdkVersion> GetSdkVersionAsync(CancellationToken ct) =>
         SdkVersion.Parse(await RunAsync(ct, "--version"));
 
@@ -65,46 +65,8 @@ public sealed class DotnetCli(RepositoryLayout layout) : IDotnetCli
             ? RunAsync(ct, "add", projectFile, "package", package.Value)
             : RunAsync(ct, "add", projectFile, "package", package.Value, "--version", version);
 
-    private async Task<string> RunAsync(CancellationToken ct, params string[] arguments)
-    {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = layout.Root,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            Environment = { ["DOTNET_NOLOGO"] = "1" },
-        };
-
-        foreach (var argument in arguments)
-            startInfo.ArgumentList.Add(argument);
-
-        using var process = Start(startInfo);
-
-        var stdout = process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = process.StandardError.ReadToEndAsync(ct);
-
-        try
-        {
-            await process.WaitForExitAsync(ct);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            throw;
-        }
-
-        var output = await stdout;
-        var error = await stderr;
-
-        if (process.ExitCode != 0)
-            throw new BonesException(
-                $"'dotnet {string.Join(' ', arguments)}' failed with exit code {process.ExitCode}."
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, error.Trim(), output.Trim()).Trim());
-
-        return output.Trim();
-    }
+    private Task<string> RunAsync(CancellationToken ct, params string[] arguments) =>
+        runner.RunAsync("dotnet", layout.Root, arguments, Environment, ct);
 
     private static Version? ParseStableVersion(string? raw)
     {
@@ -113,19 +75,5 @@ public sealed class DotnetCli(RepositoryLayout layout) : IDotnetCli
 
         var withoutMetadata = raw.Split('+')[0];
         return Version.TryParse(withoutMetadata, out var version) ? version : null;
-    }
-
-    private static Process Start(ProcessStartInfo startInfo)
-    {
-        try
-        {
-            return Process.Start(startInfo)
-                   ?? throw new BonesException("Could not start 'dotnet'.");
-        }
-        catch (Win32Exception ex)
-        {
-            throw new BonesException(
-                $"Could not start 'dotnet': {ex.Message}. Make sure the .NET SDK is installed and on PATH.");
-        }
     }
 }

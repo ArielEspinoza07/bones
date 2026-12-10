@@ -11,7 +11,7 @@ public sealed class DotnetCliTests : IDisposable
 
     private readonly TempRepository _repo = new();
 
-    private DotnetCli Sut => new(_repo.Layout);
+    private DotnetCli Sut => new(new ProcessRunner(), _repo.Layout);
 
     [Fact]
     public async Task Returns_the_sdk_version()

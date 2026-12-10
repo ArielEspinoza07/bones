@@ -10,9 +10,10 @@ public sealed class InitRepositoryTests : IDisposable
 
     private readonly TempRepository _repo = new();
     private readonly FakeDotnetCli _dotnet = new();
+    private readonly FakeGitHubActions _actions = new();
     private readonly SolutionName _name = SolutionName.Parse("Acme");
 
-    private InitRepository Sut => new(_repo.Layout, _repo.State, _dotnet);
+    private InitRepository Sut => new(_repo.Layout, _repo.State, _dotnet, _actions);
 
     [Fact]
     public async Task Creates_the_repository_structure_and_the_solution()
@@ -29,7 +30,7 @@ public sealed class InitRepositoryTests : IDisposable
 
         Assert.Equal(layout.SolutionFile(_name), result.SolutionFile);
         Assert.Empty(result.SkippedFiles);
-        Assert.Equal(7, result.WrittenFiles.Count);
+        Assert.Equal(10, result.WrittenFiles.Count);
         Assert.Equal(
             [
                 new GotSdkVersion(),
@@ -84,6 +85,54 @@ public sealed class InitRepositoryTests : IDisposable
         var testsProps = File.ReadAllText(_repo.Layout.TestsBuildPropsFile);
         Assert.Contains("""    <PackageReference Include="xunit.v3" />""", testsProps);
         Assert.Contains("""    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />""", testsProps);
+    }
+
+    [Fact]
+    public async Task Generates_workflows_that_use_the_resolved_action_versions()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        var ci = File.ReadAllText(_repo.Layout.CiWorkflowFile);
+        Assert.Contains("uses: actions/checkout@v91", ci);
+        Assert.Contains("uses: actions/setup-dotnet@v92", ci);
+        Assert.Contains("global-json-file: global.json", ci);
+        Assert.Contains("dotnet format --verify-no-changes", ci);
+
+        var publish = File.ReadAllText(_repo.Layout.PublishWorkflowFile);
+        Assert.Contains("uses: actions/checkout@v91", publish);
+        Assert.Contains("uses: NuGet/login@v93", publish);
+        Assert.Contains("uses: softprops/action-gh-release@v94", publish);
+        Assert.Contains("-p:Version=${{ steps.get_version.outputs.VERSION }}", publish);
+    }
+
+    [Fact]
+    public async Task Takes_the_nuget_user_from_a_repository_variable()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        Assert.Contains("user: ${{ vars.NUGET_USER }}", File.ReadAllText(_repo.Layout.PublishWorkflowFile));
+    }
+
+    [Fact]
+    public async Task Keeps_actions_packages_and_the_sdk_updated_with_dependabot()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        var dependabot = File.ReadAllText(_repo.Layout.DependabotFile);
+        Assert.Contains("package-ecosystem: github-actions", dependabot);
+        Assert.Contains("package-ecosystem: nuget", dependabot);
+        Assert.Contains("package-ecosystem: dotnet-sdk", dependabot);
+    }
+
+    [Fact]
+    public async Task Writes_nothing_when_an_action_version_cannot_be_resolved()
+    {
+        _actions.MajorVersions.Remove("NuGet/login");
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_name, overwrite: false, Ct));
+
+        Assert.Contains("'NuGet/login'", ex.Message);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_repo.Root));
     }
 
     [Fact]

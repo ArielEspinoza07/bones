@@ -18,6 +18,11 @@ public sealed class RepositoryLayout
     public string EditorConfigFile => Path.Combine(Root, ".editorconfig");
     public string ReadmeFile => Path.Combine(Root, "README.md");
 
+    public string WorkflowsDir => Path.Combine(Root, ".github", "workflows");
+    public string CiWorkflowFile => Path.Combine(WorkflowsDir, "ci.yml");
+    public string PublishWorkflowFile => Path.Combine(WorkflowsDir, "publish.yml");
+    public string DependabotFile => Path.Combine(Root, ".github", "dependabot.yml");
+
     public RepositoryLayout(string root)
     {
         if (!Path.IsPathFullyQualified(root))

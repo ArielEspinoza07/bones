@@ -13,7 +13,9 @@ public static class ServiceRegistration
         services
             .AddSingleton(new RepositoryLayout(repositoryRoot))
             .AddSingleton<RepositoryState>()
+            .AddSingleton<ProcessRunner>()
             .AddSingleton<IDotnetCli, DotnetCli>()
+            .AddSingleton<IGitHubActions, GitHubActions>()
             .AddTransient<InitRepository>()
             .AddTransient<AddProject>()
             .AddTransient<AddTests>()

@@ -59,6 +59,11 @@ acme/
 ├─ Directory.Packages.props   # central package management: every version lives here
 ├─ .gitignore, .editorconfig  # from the SDK templates
 ├─ README.md
+├─ .github/
+│  ├─ dependabot.yml          # keeps actions, NuGet packages and the SDK up to date
+│  └─ workflows/
+│     ├─ ci.yml               # build, format check and tests on every push and PR
+│     └─ publish.yml          # on a v* tag: pack, push to GitHub Packages and nuget.org, create a release
 ├─ src/
 │  └─ Acme.Billing/
 │     └─ Acme.Billing.csproj
@@ -68,8 +73,18 @@ acme/
       └─ Acme.Billing.Tests.csproj
 ```
 
-Nothing is pinned inside bones: the target framework comes from the installed SDK, and test package versions are
-resolved from your configured NuGet sources (including private feeds in `nuget.config`) when you run `bones init`.
+Nothing is pinned inside bones: the target framework comes from the installed SDK, test package versions are
+resolved from your configured NuGet sources (including private feeds in `nuget.config`), and GitHub Actions are
+resolved to their latest major tag when you run `bones init`. `init` therefore needs network access and `git`.
+
+### Publishing a generated repository
+
+`publish.yml` runs when you push a tag such as `v1.2.0`; the tag becomes the package version. Set it up once:
+
+1. On nuget.org, add a [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) policy
+   for the repository and the workflow file `publish.yml`.
+2. In GitHub, add the repository variable `NUGET_USER` with your nuget.org username
+   (Settings → Secrets and variables → Actions → Variables).
 
 Project files stay minimal — shared settings and test packages live in the `Directory.*.props` files, so a new
 test project is just a `ProjectReference`.

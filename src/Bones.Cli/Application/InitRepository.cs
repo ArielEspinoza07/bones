@@ -9,10 +9,14 @@ public sealed record InitRepositoryResult(
     IReadOnlyList<string> SkippedFiles);
 
 /// <summary>
-/// Creates the root structure of a new repository: src/, tests/, shared build files and the solution.
+/// Creates the root structure of a new repository: src/, tests/, shared build files, GitHub workflows and the solution.
 /// Existing scaffold files are kept unless <c>overwrite</c> is set; an existing solution always aborts.
 /// </summary>
-public sealed class InitRepository(RepositoryLayout layout, RepositoryState state, IDotnetCli dotnet)
+public sealed class InitRepository(
+    RepositoryLayout layout,
+    RepositoryState state,
+    IDotnetCli dotnet,
+    IGitHubActions gitHubActions)
 {
     public async Task<InitRepositoryResult> ExecuteAsync(SolutionName name, bool overwrite, CancellationToken ct)
     {
@@ -38,19 +42,26 @@ public sealed class InitRepository(RepositoryLayout layout, RepositoryState stat
         Task Write(string path, string content) =>
             Generate(path, token => File.WriteAllTextAsync(path, content, token));
 
-        // Resolve everything that needs the SDK or NuGet before touching the disk.
+        // Resolve everything that needs the SDK, NuGet or GitHub before touching the disk.
         var sdk = await dotnet.GetSdkVersionAsync(ct);
         var testPackages = await Task.WhenAll(Templates.TestPackages.Select(async id =>
             (id, await dotnet.GetLatestPackageVersionAsync(id, ct))));
+        var actionVersions = (await Task.WhenAll(Templates.WorkflowActions.Select(async action =>
+                KeyValuePair.Create(action, await gitHubActions.GetLatestMajorVersionAsync(action, ct)))))
+            .ToDictionary();
 
         Directory.CreateDirectory(layout.SrcRoot);
         Directory.CreateDirectory(layout.TestsRoot);
+        Directory.CreateDirectory(layout.WorkflowsDir);
 
         await Write(layout.GlobalJsonFile, Templates.GlobalJson(sdk));
         await Write(layout.BuildPropsFile, Templates.BuildProps(sdk));
         await Write(layout.PackagesPropsFile, Templates.PackagesProps(testPackages));
         await Write(layout.TestsBuildPropsFile, Templates.TestsBuildProps(Templates.TestPackages));
         await Write(layout.ReadmeFile, Templates.Readme(name.Value));
+        await Write(layout.CiWorkflowFile, Templates.CiWorkflow(actionVersions));
+        await Write(layout.PublishWorkflowFile, Templates.PublishWorkflow(actionVersions));
+        await Write(layout.DependabotFile, Templates.Dependabot);
         await Generate(layout.GitignoreFile, dotnet.NewGitignoreAsync);
         await Generate(layout.EditorConfigFile, dotnet.NewEditorConfigAsync);
 

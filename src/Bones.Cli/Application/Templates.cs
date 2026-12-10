@@ -108,5 +108,145 @@ internal static class Templates
 
         """;
 
+    public const string CheckoutAction = "actions/checkout";
+    public const string SetupDotnetAction = "actions/setup-dotnet";
+    public const string NuGetLoginAction = "NuGet/login";
+    public const string ReleaseAction = "softprops/action-gh-release";
+
+    /// <summary>Every action the generated workflows use, resolved to its latest major tag at init.</summary>
+    public static readonly IReadOnlyList<string> WorkflowActions =
+        [CheckoutAction, SetupDotnetAction, NuGetLoginAction, ReleaseAction];
+
+    public static string CiWorkflow(IReadOnlyDictionary<string, string> actionVersions) => $$$"""
+        name: CI
+
+        on:
+          push:
+            branches: [main]
+          pull_request:
+            branches: [main]
+
+        permissions:
+          contents: read
+
+        jobs:
+          build-and-test:
+            runs-on: ubuntu-latest
+
+            steps:
+              - name: Checkout repository
+                uses: {{{Uses(CheckoutAction, actionVersions)}}}
+
+              - name: Setup .NET
+                uses: {{{Uses(SetupDotnetAction, actionVersions)}}}
+                with:
+                  global-json-file: global.json
+
+              - name: Restore dependencies
+                run: dotnet restore
+
+              - name: Build
+                run: dotnet build --configuration Release --no-restore
+
+              - name: Check code formatting
+                run: dotnet format --verify-no-changes --no-restore
+
+              - name: Run tests
+                run: dotnet test --configuration Release --no-build
+
+        """;
+
+    public static string PublishWorkflow(IReadOnlyDictionary<string, string> actionVersions) => $$$"""
+        # Publishes every packable project when a version tag (v1.2.3) is pushed.
+        # Setup once per repository:
+        #   - nuget.org: add a Trusted Publishing policy for this repository and the workflow file 'publish.yml'.
+        #   - GitHub: Settings > Secrets and variables > Actions > Variables: NUGET_USER = your nuget.org username.
+        name: Publish
+
+        on:
+          push:
+            tags:
+              - 'v*'
+
+        permissions:
+          contents: write
+          packages: write
+          id-token: write
+
+        jobs:
+          publish:
+            runs-on: ubuntu-latest
+
+            steps:
+              - name: Checkout repository
+                uses: {{{Uses(CheckoutAction, actionVersions)}}}
+
+              - name: Setup .NET
+                uses: {{{Uses(SetupDotnetAction, actionVersions)}}}
+                with:
+                  global-json-file: global.json
+
+              - name: Extract version from tag
+                id: get_version
+                run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+              - name: Restore dependencies
+                run: dotnet restore
+
+              - name: Build
+                run: dotnet build --configuration Release --no-restore -p:Version=${{ steps.get_version.outputs.VERSION }}
+
+              - name: Run tests
+                run: dotnet test --configuration Release --no-build
+
+              - name: Pack NuGet packages
+                run: dotnet pack --configuration Release --no-build --output ./nupkgs -p:Version=${{ steps.get_version.outputs.VERSION }}
+
+              - name: Publish to GitHub Packages
+                run: dotnet nuget push "./nupkgs/*.nupkg" --source "https://nuget.pkg.github.com/${{ github.repository_owner }}/index.json" --api-key ${{ secrets.GITHUB_TOKEN }} --skip-duplicate
+
+              - name: NuGet login (Trusted Publishing)
+                id: nuget-login
+                uses: {{{Uses(NuGetLoginAction, actionVersions)}}}
+                with:
+                  user: ${{ vars.NUGET_USER }}
+
+              - name: Publish to NuGet.org
+                run: dotnet nuget push "./nupkgs/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
+
+              - name: Create GitHub release
+                uses: {{{Uses(ReleaseAction, actionVersions)}}}
+                with:
+                  generate_release_notes: true
+                  files: |
+                    ./nupkgs/*.nupkg
+                    ./nupkgs/*.snupkg
+
+        """;
+
+    /// <summary>Keeps actions, NuGet packages and the pinned SDK current after the repository is generated.</summary>
+    public const string Dependabot = """
+        version: 2
+        updates:
+          - package-ecosystem: github-actions
+            directory: /
+            schedule:
+              interval: weekly
+
+          - package-ecosystem: nuget
+            directory: /
+            schedule:
+              interval: weekly
+
+          - package-ecosystem: dotnet-sdk
+            directory: /
+            schedule:
+              interval: weekly
+
+        """;
+
+    private static string Uses(string action, IReadOnlyDictionary<string, string> actionVersions) =>
+        $"{action}@{actionVersions[action]}";
+
     private static string Lines(IEnumerable<string> lines) => string.Join('\n', lines);
 }

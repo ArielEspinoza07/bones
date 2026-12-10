@@ -134,6 +134,7 @@ public sealed class BonesCliTests : IDisposable
         await using var services = new ServiceCollection()
             .AddBones(_repo.Root)
             .AddSingleton<IDotnetCli>(_dotnet)
+            .AddSingleton<IGitHubActions>(new FakeGitHubActions())
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var output = new StringWriter();

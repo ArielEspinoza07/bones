@@ -64,8 +64,11 @@ public sealed class GeneratedRepositoryTests : IDisposable
             }
             """);
 
-        await Dotnet("build");
-        var testOutput = await Dotnet("test", "--no-build");
+        // Same checks as the generated CI workflow.
+        await Dotnet("restore");
+        await Dotnet("build", "--configuration", "Release", "--no-restore");
+        await Dotnet("format", "--verify-no-changes", "--no-restore");
+        var testOutput = await Dotnet("test", "--configuration", "Release", "--no-build");
 
         Assert.Contains("succeeded: 1", testOutput);
     }
