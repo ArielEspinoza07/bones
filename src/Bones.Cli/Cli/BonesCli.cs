@@ -76,6 +76,7 @@ public static class BonesCli
             {
                 AddProjectCommand.Create(services),
                 AddTestsCommand.Create(services),
+                AddTestFrameworkCommand.Create(services),
                 AddReferenceCommand.Create(services),
                 AddPackageCommand.Create(services),
             },

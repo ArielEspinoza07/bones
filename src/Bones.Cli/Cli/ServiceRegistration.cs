@@ -20,6 +20,7 @@ public static class ServiceRegistration
             .AddTransient<InitRepository>()
             .AddTransient<AddProject>()
             .AddTransient<AddTests>()
+            .AddTransient<AddTestFramework>()
             .AddTransient<AddReference>()
             .AddTransient<AddPackage>();
 }

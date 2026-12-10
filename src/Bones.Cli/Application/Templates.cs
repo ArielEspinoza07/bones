@@ -90,6 +90,9 @@ internal static class Templates
 
         """;
 
+    /// <summary>Test runner xunit.v3 requires with the .NET 10+ SDK; set in global.json.</summary>
+    public const string TestingPlatformRunner = "Microsoft.Testing.Platform";
+
     public static string GlobalJson(SdkVersion sdk) => $$"""
         {
           "sdk": {
@@ -97,7 +100,7 @@ internal static class Templates
             "rollForward": "latestFeature"
           },
           "test": {
-            "runner": "Microsoft.Testing.Platform"
+            "runner": "{{TestingPlatformRunner}}"
           }
         }
 

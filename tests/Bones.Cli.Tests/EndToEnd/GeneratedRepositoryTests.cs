@@ -1,6 +1,7 @@
 using System.Diagnostics;
 
 using Bones.Cli.Cli;
+using Bones.Cli.Domain;
 using Bones.Cli.Tests.Support;
 
 using Microsoft.Extensions.DependencyInjection;
@@ -85,6 +86,47 @@ public sealed class GeneratedRepositoryTests : IDisposable
 
         var packages = Directory.GetFiles(Path.Combine(_repo.Root, "nupkgs")).Select(Path.GetFileName).Order();
         Assert.Equal(["Acme.Billing.1.0.0.nupkg", "Acme.Billing.1.0.0.snupkg"], packages);
+    }
+
+    [Fact]
+    public async Task A_repository_not_created_with_bones_gets_a_working_test_framework()
+    {
+        var sdk = SdkVersion.Parse((await Dotnet("--version")).Trim());
+        await Dotnet("new", "sln", "--name", "Legacy", "--format", "slnx");
+        _repo.WithFile("Directory.Build.props", $"""
+            <Project>
+              <PropertyGroup>
+                <TargetFramework>{sdk.TargetFramework}</TargetFramework>
+                <Nullable>enable</Nullable>
+                <ImplicitUsings>enable</ImplicitUsings>
+              </PropertyGroup>
+            </Project>
+            """);
+        _repo.WithFile("Directory.Packages.props", """
+            <Project>
+              <PropertyGroup>
+                <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+              </PropertyGroup>
+            </Project>
+            """);
+        await Bones("add", "project", "Legacy.Core", "--no-tests");
+
+        await Bones("add", "test-framework");
+        await Bones("add", "tests", "Legacy.Core");
+
+        _repo.WithFile(Path.Combine("tests", "Legacy.Core.Tests", "SmokeTests.cs"), """
+            namespace Legacy.Core.Tests;
+
+            public class SmokeTests
+            {
+                [Fact]
+                public void Runs() => Assert.True(true);
+            }
+            """);
+        await Dotnet("build");
+        var testOutput = await Dotnet("test", "--no-build");
+
+        Assert.Contains("succeeded: 1", testOutput);
     }
 
     [Fact]
