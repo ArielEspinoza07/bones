@@ -1,6 +1,8 @@
 using System.CommandLine;
+
 using Bones.Cli.Application;
 using Bones.Cli.Domain;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bones.Cli.Cli.Commands;

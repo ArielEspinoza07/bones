@@ -2,6 +2,7 @@ using Bones.Cli.Application;
 using Bones.Cli.Application.Ports;
 using Bones.Cli.Domain;
 using Bones.Cli.Infrastructure;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bones.Cli.Cli;

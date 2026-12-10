@@ -1,6 +1,8 @@
 using System.Diagnostics;
+
 using Bones.Cli.Cli;
 using Bones.Cli.Tests.Support;
+
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bones.Cli.Tests.EndToEnd;

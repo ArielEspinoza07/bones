@@ -1,4 +1,5 @@
 using Bones.Cli.Cli;
+
 using Microsoft.Extensions.DependencyInjection;
 
 await using var services = new ServiceCollection()
