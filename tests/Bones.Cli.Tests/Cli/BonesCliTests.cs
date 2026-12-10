@@ -91,17 +91,32 @@ public sealed class BonesCliTests : IDisposable
         var (exitCode, _, error) = await Run("add", "project", "../evil");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("'../evil' is not a valid project name", error);
+        Assert.StartsWith("Error: '../evil' is not a valid project name", error);
         Assert.Empty(_dotnet.Calls);
     }
 
     [Fact]
-    public async Task Missing_required_option_is_a_parse_error()
+    public async Task Parse_errors_point_to_the_help_of_the_invoked_command_instead_of_printing_it()
     {
-        var (exitCode, _, error) = await Run("add", "package", "Serilog");
+        var (exitCode, output, error) = await Run("add", "package", "Serilog");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("--project", error);
+        Assert.Equal(
+            $"Error: Option '--project' is required.{Environment.NewLine}"
+            + $"Run 'bones add package --help' for usage.{Environment.NewLine}",
+            error);
+        Assert.Empty(output);
+    }
+
+    [Fact]
+    public async Task Unknown_commands_are_reported_without_printing_help()
+    {
+        var (exitCode, output, error) = await Run("add", "projet", "Acme.Billing");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: Unrecognized command or argument 'projet'.", error);
+        Assert.EndsWith($"Run 'bones add --help' for usage.{Environment.NewLine}", error);
+        Assert.DoesNotContain("Usage:", error + output);
     }
 
     [Fact]

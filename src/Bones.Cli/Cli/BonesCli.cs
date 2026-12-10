@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 using Bones.Cli.Cli.Commands;
 using Bones.Cli.Domain;
 
@@ -26,9 +27,21 @@ public static class BonesCli
             EnableDefaultExceptionHandler = false,
         };
 
+        var parseResult = CreateRootCommand(services).Parse(args);
+
+        // Parse errors use the same one-line format as other errors and point to --help instead of printing it.
+        if (parseResult.Errors.Count > 0)
+        {
+            foreach (var parseError in parseResult.Errors)
+                await error.WriteLineAsync($"Error: {parseError.Message}");
+
+            await error.WriteLineAsync($"Run '{CommandPath(parseResult.CommandResult)} --help' for usage.");
+            return 1;
+        }
+
         try
         {
-            return await CreateRootCommand(services).Parse(args).InvokeAsync(configuration, ct);
+            return await parseResult.InvokeAsync(configuration, ct);
         }
         catch (BonesException ex)
         {
@@ -41,6 +54,18 @@ public static class BonesCli
             return CanceledExitCode;
         }
     }
+
+    /// <summary>"bones add project" for the command the user was invoking.</summary>
+    private static string CommandPath(CommandResult command)
+    {
+        var names = new Stack<string>();
+        for (SymbolResult? current = command; current is CommandResult result; current = current.Parent)
+            names.Push(result.Command is RootCommand ? ToolName : result.Command.Name);
+
+        return string.Join(' ', names);
+    }
+
+    private const string ToolName = "bones";
 
     private static RootCommand CreateRootCommand(IServiceProvider services) =>
         new("bones — scaffolding for .NET repositories")
