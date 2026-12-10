@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bones.Cli/Bones.Cli.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bones.Cli.Tests/Bones.Cli.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>bones</ToolCommandName>
+    <PackageId>Bones.Cli</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Ariel Espinoza</Authors>
+    <Description>CLI for creating the skeleton of .NET repositories (single- or multi-package)</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+</Project>
