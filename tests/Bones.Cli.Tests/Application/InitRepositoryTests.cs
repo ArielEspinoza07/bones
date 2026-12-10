@@ -106,6 +106,18 @@ public sealed class InitRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Uses_the_annotated_tag_message_as_release_notes()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        var publish = File.ReadAllText(_repo.Layout.PublishWorkflowFile);
+        Assert.Contains("git fetch --force --depth=1 origin \"refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME\"", publish);
+        Assert.Contains("git tag -l --format='%(contents)' \"$GITHUB_REF_NAME\" > release-notes.md", publish);
+        Assert.Contains("body_path: release-notes.md", publish);
+        Assert.Contains("git tag -a v1.2.3 --cleanup=verbatim -F release-notes.md", publish);
+    }
+
+    [Fact]
     public async Task Takes_the_nuget_user_from_a_repository_variable()
     {
         await Sut.ExecuteAsync(_name, overwrite: false, Ct);

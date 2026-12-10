@@ -87,6 +87,16 @@ resolved to their latest major tag when you run `bones init`. `init` therefore n
 2. In GitHub, add the repository variable `NUGET_USER` with your nuget.org username
    (Settings → Secrets and variables → Actions → Variables).
 
+To add release notes, write them in an annotated tag; they appear at the top of the GitHub release, above the
+notes GitHub generates. `--cleanup=verbatim` keeps Markdown headings, which git would otherwise drop as comments:
+
+```bash
+git tag -a v1.2.0 --cleanup=verbatim -F release-notes.md
+git push origin v1.2.0
+```
+
+A lightweight tag (`git tag v1.2.0`) publishes with the generated notes only.
+
 Project files stay minimal — shared settings and test packages live in the `Directory.*.props` files, so a new
 test project is just a `ProjectReference`.
 

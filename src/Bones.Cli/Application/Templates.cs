@@ -164,6 +164,9 @@ internal static class Templates
         # Setup once per repository:
         #   - nuget.org: add a Trusted Publishing policy for this repository and the workflow file 'publish.yml'.
         #   - GitHub: Settings > Secrets and variables > Actions > Variables: NUGET_USER = your nuget.org username.
+        # Release notes: the message of an annotated tag becomes the top of the GitHub release, above the generated
+        # notes. Keep Markdown headings with --cleanup=verbatim, otherwise git drops lines starting with '#':
+        #   git tag -a v1.2.3 --cleanup=verbatim -F release-notes.md
         name: Publish
 
         on:
@@ -217,9 +220,21 @@ internal static class Templates
               - name: Publish to NuGet.org
                 run: dotnet nuget push "./nupkgs/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key ${{ steps.nuget-login.outputs.NUGET_API_KEY }} --skip-duplicate
 
+              - name: Read release notes from the tag
+                run: |
+                  # actions/checkout recreates the tag without its annotation; fetch the tag object itself.
+                  git fetch --force --depth=1 origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+                  # Annotated tags carry the notes; a lightweight tag would return the commit message instead.
+                  if [ "$(git cat-file -t "$GITHUB_REF_NAME")" = "tag" ]; then
+                    git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > release-notes.md
+                  else
+                    : > release-notes.md
+                  fi
+
               - name: Create GitHub release
                 uses: {{{Uses(ReleaseAction, actionVersions)}}}
                 with:
+                  body_path: release-notes.md
                   generate_release_notes: true
                   files: |
                     ./nupkgs/*.nupkg
