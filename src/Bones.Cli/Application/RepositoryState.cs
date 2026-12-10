@@ -44,11 +44,17 @@ public sealed class RepositoryState(RepositoryLayout layout)
     /// <exception cref="BonesException">The file does not exist, so a generated test project would find no tests.</exception>
     public void RequireTestsBuildProps()
     {
-        if (!File.Exists(layout.TestsBuildPropsFile))
-            throw new BonesException(
-                $"'{layout.TestsBuildPropsFile}' not found. Test projects created by bones only contain a project "
-                + "reference; the test framework (test packages, IsTestProject, global usings) must come from that "
-                + "file. Create it, or use 'bones init' for new repositories.");
+        if (File.Exists(layout.TestsBuildPropsFile))
+            return;
+
+        var fix = TestProjectFiles().Count == 0
+            ? "Run 'bones add test-framework' to set it up."
+            : "Existing test projects use their own framework, so create it by hand with the packages they use.";
+
+        throw new BonesException(
+            $"'{layout.TestsBuildPropsFile}' not found. Test projects created by bones only contain a project "
+            + "reference; the test framework (test packages, IsTestProject, global usings) must come from that "
+            + $"file. {fix}");
     }
 
     // Filtered by extension on purpose: on Windows the pattern "*.sln" also matches ".slnx".

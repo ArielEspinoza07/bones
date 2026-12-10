@@ -53,9 +53,23 @@ public sealed class AddTestsTests : IDisposable
         var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, Ct));
 
         Assert.Contains("Directory.Build.props' not found", ex.Message);
-        Assert.Contains("test framework", ex.Message);
+        Assert.Contains("Run 'bones add test-framework'", ex.Message);
         Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
         Assert.Empty(_dotnet.Calls);
+    }
+
+    [Fact]
+    public async Task Asks_for_hand_written_test_settings_when_other_test_projects_exist()
+    {
+        _repo.WithSolution();
+        _repo.WithProductionProject("Acme.Billing");
+        _repo.WithTestsProject("Acme.Shared");
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, Ct));
+
+        Assert.Contains("create it by hand", ex.Message);
+        Assert.DoesNotContain("bones add test-framework", ex.Message);
     }
 
     [Fact]
