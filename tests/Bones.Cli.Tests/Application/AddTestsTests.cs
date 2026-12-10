@@ -1,0 +1,57 @@
+using Bones.Cli.Application;
+using Bones.Cli.Domain;
+using Bones.Cli.Tests.Support;
+
+namespace Bones.Cli.Tests.Application;
+
+public sealed class AddTestsTests : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly TempRepository _repo = new();
+    private readonly FakeDotnetCli _dotnet = new();
+    private readonly ProjectName _billing = ProjectName.Parse("Acme.Billing");
+
+    private AddTests Sut => new(_repo.Layout, _repo.State, _dotnet);
+
+    [Fact]
+    public async Task Creates_a_test_project_that_references_the_production_project()
+    {
+        var solution = _repo.WithSolution();
+        _repo.WithProductionProject("Acme.Billing");
+
+        var testsProjectFile = await Sut.ExecuteAsync(_billing, Ct);
+
+        var reference = Path.Combine("..", "..", "src", "Acme.Billing", "Acme.Billing.csproj");
+        Assert.Equal(_repo.Layout.TestsProjectFile(_billing), testsProjectFile);
+        Assert.Contains($"<ProjectReference Include=\"{reference}\" />", File.ReadAllText(testsProjectFile));
+        Assert.Equal([new AddedToSolution(solution, testsProjectFile, "tests")], _dotnet.Calls);
+    }
+
+    [Fact]
+    public async Task Rejects_a_missing_production_project()
+    {
+        _repo.WithSolution();
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, Ct));
+
+        Assert.Contains("Project 'Acme.Billing' not found", ex.Message);
+        Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
+    }
+
+    [Fact]
+    public async Task Rejects_an_existing_test_project()
+    {
+        _repo.WithSolution();
+        _repo.WithProductionProject("Acme.Billing");
+        var existing = _repo.WithTestsProject("Acme.Billing");
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, Ct));
+
+        Assert.Contains("already exists", ex.Message);
+        Assert.Equal("<Project />", File.ReadAllText(existing));
+        Assert.Empty(_dotnet.Calls);
+    }
+
+    public void Dispose() => _repo.Dispose();
+}

@@ -6,7 +6,7 @@ namespace Bones.Cli.Domain;
 /// </summary>
 public sealed record ProjectName
 {
-    private const string TestsSuffix = ".Tests";
+    public const string TestsSuffix = ".Tests";
 
     public string Value { get; }
 

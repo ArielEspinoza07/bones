@@ -13,6 +13,10 @@ public sealed class RepositoryLayout
     public string BuildPropsFile => Path.Combine(Root, "Directory.Build.props");
     public string PackagesPropsFile => Path.Combine(Root, "Directory.Packages.props");
     public string TestsBuildPropsFile => Path.Combine(TestsRoot, "Directory.Build.props");
+    public string GlobalJsonFile => Path.Combine(Root, "global.json");
+    public string GitignoreFile => Path.Combine(Root, ".gitignore");
+    public string EditorConfigFile => Path.Combine(Root, ".editorconfig");
+    public string ReadmeFile => Path.Combine(Root, "README.md");
 
     public RepositoryLayout(string root)
     {
@@ -22,9 +26,14 @@ public sealed class RepositoryLayout
         Root = Path.GetFullPath(root);
     }
 
+    public string SolutionFile(SolutionName name) => Path.Combine(Root, $"{name.Value}.slnx");
+
     public string SrcDir(ProjectName name) => Path.Combine(SrcRoot, name.Value);
     public string SrcProjectFile(ProjectName name) => Path.Combine(SrcDir(name), $"{name.Value}.csproj");
 
     public string TestsDir(ProjectName name) => Path.Combine(TestsRoot, name.TestsName);
     public string TestsProjectFile(ProjectName name) => Path.Combine(TestsDir(name), $"{name.TestsName}.csproj");
+
+    public string ProjectFile(ProjectTarget target) =>
+        target.IsTests ? TestsProjectFile(target.Project) : SrcProjectFile(target.Project);
 }

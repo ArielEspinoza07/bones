@@ -28,10 +28,24 @@ public class RepositoryLayoutTests
     }
 
     [Fact]
+    public void Resolves_the_project_file_of_a_target()
+    {
+        Assert.Equal(_layout.SrcProjectFile(_billing), _layout.ProjectFile(ProjectTarget.Production(_billing)));
+        Assert.Equal(_layout.TestsProjectFile(_billing), _layout.ProjectFile(ProjectTarget.Tests(_billing)));
+    }
+
+    [Fact]
+    public void Places_the_solution_at_the_root_as_slnx()
+    {
+        Assert.Equal(Path.Combine(Root, "Acme.slnx"), _layout.SolutionFile(SolutionName.Parse("Acme")));
+    }
+
+    [Fact]
     public void Places_shared_build_files_at_the_root_and_test_props_under_tests()
     {
         Assert.Equal(Path.Combine(Root, "Directory.Build.props"), _layout.BuildPropsFile);
         Assert.Equal(Path.Combine(Root, "Directory.Packages.props"), _layout.PackagesPropsFile);
+        Assert.Equal(Path.Combine(Root, "global.json"), _layout.GlobalJsonFile);
         Assert.Equal(Path.Combine(Root, "tests", "Directory.Build.props"), _layout.TestsBuildPropsFile);
     }
 
