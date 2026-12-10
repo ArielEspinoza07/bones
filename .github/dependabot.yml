@@ -4,11 +4,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: nuget
     directory: /
     schedule:
       interval: weekly
+    groups:
+      nuget:
+        patterns:
+          - "*"
 
   - package-ecosystem: dotnet-sdk
     directory: /

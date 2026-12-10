@@ -125,6 +125,16 @@ public sealed class InitRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Groups_dependabot_updates_so_nuget_prs_do_not_conflict()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        var dependabot = File.ReadAllText(_repo.Layout.DependabotFile);
+        Assert.Contains("      nuget:\n        patterns:\n          - \"*\"", dependabot);
+        Assert.Contains("      github-actions:\n        patterns:\n          - \"*\"", dependabot);
+    }
+
+    [Fact]
     public async Task Writes_nothing_when_an_action_version_cannot_be_resolved()
     {
         _actions.MajorVersions.Remove("NuGet/login");

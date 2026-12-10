@@ -227,7 +227,11 @@ internal static class Templates
 
         """;
 
-    /// <summary>Keeps actions, NuGet packages and the pinned SDK current after the repository is generated.</summary>
+    /// <summary>
+    /// Keeps actions, NuGet packages and the pinned SDK current after the repository is generated.
+    /// Updates are grouped per ecosystem: with central package management, separate NuGet PRs edit adjacent
+    /// lines of Directory.Packages.props and conflict with each other.
+    /// </summary>
     public const string Dependabot = """
         version: 2
         updates:
@@ -235,11 +239,19 @@ internal static class Templates
             directory: /
             schedule:
               interval: weekly
+            groups:
+              github-actions:
+                patterns:
+                  - "*"
 
           - package-ecosystem: nuget
             directory: /
             schedule:
               interval: weekly
+            groups:
+              nuget:
+                patterns:
+                  - "*"
 
           - package-ecosystem: dotnet-sdk
             directory: /
