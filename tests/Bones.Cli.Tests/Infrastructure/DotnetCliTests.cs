@@ -16,9 +16,30 @@ public sealed class DotnetCliTests : IDisposable
     [Fact]
     public async Task Returns_the_sdk_version()
     {
-        var version = await Sut.GetSdkVersionAsync(Ct);
+        var sdk = await Sut.GetSdkVersionAsync(Ct);
 
-        Assert.Matches(@"^\d+\.\d+\.\d+", version);
+        Assert.True(sdk.Major >= 10);
+        Assert.Matches(@"^net\d+\.\d+$", sdk.TargetFramework);
+    }
+
+    [Fact]
+    [Trait("Category", "EndToEnd")]
+    public async Task Resolves_the_latest_stable_version_from_nuget()
+    {
+        var version = await Sut.GetLatestPackageVersionAsync(PackageId.Parse("xunit.v3"), Ct);
+
+        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
+        Assert.True(Version.Parse(version) >= new Version(3, 0, 0));
+    }
+
+    [Fact]
+    [Trait("Category", "EndToEnd")]
+    public async Task Fails_for_a_package_that_does_not_exist()
+    {
+        var ex = await Assert.ThrowsAsync<BonesException>(
+            () => Sut.GetLatestPackageVersionAsync(PackageId.Parse("Bones.Package.That.Does.Not.Exist"), Ct));
+
+        Assert.Contains("No stable version of 'Bones.Package.That.Does.Not.Exist'", ex.Message);
     }
 
     [Fact]

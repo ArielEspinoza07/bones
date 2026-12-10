@@ -38,15 +38,18 @@ public sealed class InitRepository(RepositoryLayout layout, RepositoryState stat
         Task Write(string path, string content) =>
             Generate(path, token => File.WriteAllTextAsync(path, content, token));
 
-        var sdkVersion = await dotnet.GetSdkVersionAsync(ct);
+        // Resolve everything that needs the SDK or NuGet before touching the disk.
+        var sdk = await dotnet.GetSdkVersionAsync(ct);
+        var testPackages = await Task.WhenAll(Templates.TestPackages.Select(async id =>
+            (id, await dotnet.GetLatestPackageVersionAsync(id, ct))));
 
         Directory.CreateDirectory(layout.SrcRoot);
         Directory.CreateDirectory(layout.TestsRoot);
 
-        await Write(layout.GlobalJsonFile, Templates.GlobalJson(sdkVersion));
-        await Write(layout.BuildPropsFile, Templates.BuildProps);
-        await Write(layout.PackagesPropsFile, Templates.PackagesProps);
-        await Write(layout.TestsBuildPropsFile, Templates.TestsBuildProps);
+        await Write(layout.GlobalJsonFile, Templates.GlobalJson(sdk));
+        await Write(layout.BuildPropsFile, Templates.BuildProps(sdk));
+        await Write(layout.PackagesPropsFile, Templates.PackagesProps(testPackages));
+        await Write(layout.TestsBuildPropsFile, Templates.TestsBuildProps(Templates.TestPackages));
         await Write(layout.ReadmeFile, Templates.Readme(name.Value));
         await Generate(layout.GitignoreFile, dotnet.NewGitignoreAsync);
         await Generate(layout.EditorConfigFile, dotnet.NewEditorConfigAsync);

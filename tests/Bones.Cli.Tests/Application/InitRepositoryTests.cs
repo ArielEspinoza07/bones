@@ -31,18 +31,60 @@ public sealed class InitRepositoryTests : IDisposable
         Assert.Empty(result.SkippedFiles);
         Assert.Equal(7, result.WrittenFiles.Count);
         Assert.Equal(
-            [new GotSdkVersion(), new CreatedGitignore(), new CreatedEditorConfig(), new CreatedSolution(_name)],
+            [
+                new GotSdkVersion(),
+                new ResolvedLatestVersion(PackageId.Parse("xunit.v3")),
+                new ResolvedLatestVersion(PackageId.Parse("Microsoft.Testing.Extensions.CodeCoverage")),
+                new CreatedGitignore(),
+                new CreatedEditorConfig(),
+                new CreatedSolution(_name),
+            ],
             _dotnet.Calls);
     }
 
     [Fact]
-    public async Task Pins_the_current_sdk_and_the_testing_platform_in_global_json()
+    public async Task Pins_the_installed_sdk_and_the_testing_platform_in_global_json()
     {
         await Sut.ExecuteAsync(_name, overwrite: false, Ct);
 
         var globalJson = File.ReadAllText(_repo.Layout.GlobalJsonFile);
-        Assert.Contains($"\"version\": \"{FakeDotnetCli.SdkVersion}\"", globalJson);
+        Assert.Contains($"\"version\": \"{FakeDotnetCli.Sdk}\"", globalJson);
         Assert.Contains("\"runner\": \"Microsoft.Testing.Platform\"", globalJson);
+    }
+
+    [Fact]
+    public async Task Targets_the_framework_of_the_installed_sdk()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        Assert.Contains("<TargetFramework>net10.0</TargetFramework>", File.ReadAllText(_repo.Layout.BuildPropsFile));
+    }
+
+    [Fact]
+    public async Task Pins_the_resolved_test_package_versions_centrally_and_references_them_without_versions()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        var packagesProps = File.ReadAllText(_repo.Layout.PackagesPropsFile);
+        Assert.Contains("""    <PackageVersion Include="xunit.v3" Version="9.1.0" />""", packagesProps);
+        Assert.Contains(
+            """    <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="9.2.0" />""",
+            packagesProps);
+
+        var testsProps = File.ReadAllText(_repo.Layout.TestsBuildPropsFile);
+        Assert.Contains("""    <PackageReference Include="xunit.v3" />""", testsProps);
+        Assert.Contains("""    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />""", testsProps);
+    }
+
+    [Fact]
+    public async Task Writes_nothing_when_a_package_version_cannot_be_resolved()
+    {
+        _dotnet.LatestVersions.Remove("xunit.v3");
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_name, overwrite: false, Ct));
+
+        Assert.Contains("'xunit.v3'", ex.Message);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(_repo.Root));
     }
 
     [Fact]

@@ -1,13 +1,20 @@
+using Bones.Cli.Domain;
+
 namespace Bones.Cli.Application;
 
 /// <summary>
-/// Contents of the files bones writes. Project files stay minimal: shared settings live in the Directory.*.props files.
+/// Contents of the files bones writes. Nothing version-specific lives here: the target framework comes from
+/// the installed SDK and package versions are resolved from NuGet when the repository is initialized.
+/// Project files stay minimal; shared settings live in the Directory.*.props files.
 /// </summary>
 internal static class Templates
 {
-    // Keep in sync with the versions bones itself is tested with (Directory.Packages.props at the repository root).
-    private const string XunitVersion = "4.0.4";
-    private const string CodeCoverageVersion = "18.12.0";
+    /// <summary>Packages every test project gets through tests/Directory.Build.props.</summary>
+    public static readonly IReadOnlyList<PackageId> TestPackages =
+    [
+        PackageId.Parse("xunit.v3"),
+        PackageId.Parse("Microsoft.Testing.Extensions.CodeCoverage"),
+    ];
 
     public const string ProductionProject = """
         <Project Sdk="Microsoft.NET.Sdk">
@@ -26,11 +33,11 @@ internal static class Templates
 
         """;
 
-    public const string BuildProps = """
+    public static string BuildProps(SdkVersion sdk) => $"""
         <Project>
           <!-- Common settings for every project in the repository -->
           <PropertyGroup>
-            <TargetFramework>net10.0</TargetFramework>
+            <TargetFramework>{sdk.TargetFramework}</TargetFramework>
             <ImplicitUsings>enable</ImplicitUsings>
             <Nullable>enable</Nullable>
             <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
@@ -39,21 +46,20 @@ internal static class Templates
 
         """;
 
-    public const string PackagesProps = $"""
+    public static string PackagesProps(IEnumerable<(PackageId Id, string Version)> testPackages) => $"""
         <Project>
           <PropertyGroup>
             <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
           </PropertyGroup>
 
           <ItemGroup Label="Testing">
-            <PackageVersion Include="xunit.v3" Version="{XunitVersion}" />
-            <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="{CodeCoverageVersion}" />
+        {Lines(testPackages.Select(p => $"""    <PackageVersion Include="{p.Id}" Version="{p.Version}" />"""))}
           </ItemGroup>
         </Project>
 
         """;
 
-    public const string TestsBuildProps = """
+    public static string TestsBuildProps(IEnumerable<PackageId> testPackages) => $"""
         <Project>
           <!-- Nested props stop MSBuild's upward search: import the root file explicitly -->
           <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
@@ -65,8 +71,7 @@ internal static class Templates
           </PropertyGroup>
 
           <ItemGroup>
-            <PackageReference Include="xunit.v3" />
-            <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+        {Lines(testPackages.Select(id => $"""    <PackageReference Include="{id}" />"""))}
           </ItemGroup>
 
           <ItemGroup>
@@ -76,10 +81,10 @@ internal static class Templates
 
         """;
 
-    public static string GlobalJson(string sdkVersion) => $$"""
+    public static string GlobalJson(SdkVersion sdk) => $$"""
         {
           "sdk": {
-            "version": "{{sdkVersion}}",
+            "version": "{{sdk}}",
             "rollForward": "latestFeature"
           },
           "test": {
@@ -93,4 +98,6 @@ internal static class Templates
         # {solutionName}
 
         """;
+
+    private static string Lines(IEnumerable<string> lines) => string.Join('\n', lines);
 }

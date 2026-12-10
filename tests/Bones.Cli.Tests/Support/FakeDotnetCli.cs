@@ -4,6 +4,7 @@ using Bones.Cli.Domain;
 namespace Bones.Cli.Tests.Support;
 
 public sealed record GotSdkVersion;
+public sealed record ResolvedLatestVersion(PackageId Package);
 public sealed record CreatedSolution(SolutionName Name);
 public sealed record CreatedGitignore;
 public sealed record CreatedEditorConfig;
@@ -14,13 +15,30 @@ public sealed record AddedPackage(string ProjectFile, PackageId Package, string?
 /// <summary>Records every SDK operation in order without running anything.</summary>
 public sealed class FakeDotnetCli : IDotnetCli
 {
-    public const string SdkVersion = "10.0.404";
+    public const string Sdk = "10.0.404";
 
     private readonly List<object> _calls = [];
 
     public IReadOnlyList<object> Calls => _calls;
 
-    public Task<string> GetSdkVersionAsync(CancellationToken ct) => Record(new GotSdkVersion(), SdkVersion);
+    /// <summary>Latest version reported per package id; unknown ids fail like an empty NuGet search.</summary>
+    public Dictionary<string, string> LatestVersions { get; } = new()
+    {
+        ["xunit.v3"] = "9.1.0",
+        ["Microsoft.Testing.Extensions.CodeCoverage"] = "9.2.0",
+    };
+
+    public Task<SdkVersion> GetSdkVersionAsync(CancellationToken ct) =>
+        Record(new GotSdkVersion(), SdkVersion.Parse(Sdk));
+
+    public Task<string> GetLatestPackageVersionAsync(PackageId package, CancellationToken ct)
+    {
+        _calls.Add(new ResolvedLatestVersion(package));
+
+        return LatestVersions.TryGetValue(package.Value, out var version)
+            ? Task.FromResult(version)
+            : Task.FromException<string>(new BonesException($"No stable version of '{package}' found."));
+    }
 
     public Task NewSolutionAsync(SolutionName name, CancellationToken ct) => Record(new CreatedSolution(name));
 

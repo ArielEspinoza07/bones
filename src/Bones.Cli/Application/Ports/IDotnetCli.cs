@@ -8,7 +8,11 @@ namespace Bones.Cli.Application.Ports;
 /// <remarks>Implementations throw <see cref="BonesException"/> when the SDK reports a failure.</remarks>
 public interface IDotnetCli
 {
-    Task<string> GetSdkVersionAsync(CancellationToken ct);
+    Task<SdkVersion> GetSdkVersionAsync(CancellationToken ct);
+
+    /// <summary>Latest stable version of a package across the configured NuGet sources.</summary>
+    /// <exception cref="BonesException">No stable version was found.</exception>
+    Task<string> GetLatestPackageVersionAsync(PackageId package, CancellationToken ct);
 
     Task NewSolutionAsync(SolutionName name, CancellationToken ct);
 
