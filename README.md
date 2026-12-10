@@ -88,3 +88,7 @@ The code follows a light clean architecture inside a single project:
 | `Application/` | Use cases. Talk to the SDK only through `IDotnetCli`. |
 | `Infrastructure/` | `DotnetCli`, the process-based SDK adapter. |
 | `Cli/` | Command definitions, dependency injection and error reporting. |
+
+## License
+
+[MIT](LICENSE)
