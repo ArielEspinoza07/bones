@@ -42,6 +42,13 @@ internal static class Templates
             <Nullable>enable</Nullable>
             <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
           </PropertyGroup>
+
+          <!-- Packaging: symbol packages (.snupkg) for every packable project -->
+          <PropertyGroup>
+            <IncludeSymbols>true</IncludeSymbols>
+            <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+            <EmbedUntrackedSources>true</EmbedUntrackedSources>
+          </PropertyGroup>
         </Project>
 
         """;

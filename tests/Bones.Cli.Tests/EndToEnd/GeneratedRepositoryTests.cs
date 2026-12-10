@@ -71,6 +71,18 @@ public sealed class GeneratedRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Packs_packages_with_symbols_and_skips_test_projects()
+    {
+        await Bones("init", "Acme");
+        await Bones("add", "project", "Acme.Billing");
+
+        await Dotnet("pack", "--configuration", "Release", "--output", "nupkgs");
+
+        var packages = Directory.GetFiles(Path.Combine(_repo.Root, "nupkgs")).Select(Path.GetFileName).Order();
+        Assert.Equal(["Acme.Billing.1.0.0.nupkg", "Acme.Billing.1.0.0.snupkg"], packages);
+    }
+
+    [Fact]
     public async Task Adding_a_package_records_its_version_centrally()
     {
         await Bones("init", "Acme");

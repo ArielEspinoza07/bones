@@ -61,6 +61,16 @@ public sealed class InitRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Produces_symbol_packages_for_packable_projects()
+    {
+        await Sut.ExecuteAsync(_name, overwrite: false, Ct);
+
+        var buildProps = File.ReadAllText(_repo.Layout.BuildPropsFile);
+        Assert.Contains("<IncludeSymbols>true</IncludeSymbols>", buildProps);
+        Assert.Contains("<SymbolPackageFormat>snupkg</SymbolPackageFormat>", buildProps);
+    }
+
+    [Fact]
     public async Task Pins_the_resolved_test_package_versions_centrally_and_references_them_without_versions()
     {
         await Sut.ExecuteAsync(_name, overwrite: false, Ct);
