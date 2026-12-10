@@ -1,5 +1,8 @@
-using System.CommandLine;
+using Bones.Cli.Cli;
+using Microsoft.Extensions.DependencyInjection;
 
-var rootCommand = new RootCommand("bones — scaffolding for .NET repositories");
+await using var services = new ServiceCollection()
+    .AddBones(Directory.GetCurrentDirectory())
+    .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
-return await rootCommand.Parse(args).InvokeAsync();
+return await BonesCli.RunAsync(args, services, Console.Out, Console.Error);
