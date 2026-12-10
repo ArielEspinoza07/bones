@@ -12,6 +12,8 @@ public sealed class AddTestsTests : IDisposable
     private readonly FakeDotnetCli _dotnet = new();
     private readonly ProjectName _billing = ProjectName.Parse("Acme.Billing");
 
+    public AddTestsTests() => _repo.WithTestsBuildProps();
+
     private AddTests Sut => new(_repo.Layout, _repo.State, _dotnet);
 
     [Fact]
@@ -39,6 +41,21 @@ public sealed class AddTestsTests : IDisposable
 
         Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
         Assert.True(File.Exists(productionProject));
+    }
+
+    [Fact]
+    public async Task Requires_the_shared_test_settings_of_a_repository_not_created_with_bones()
+    {
+        _repo.WithSolution();
+        _repo.WithProductionProject("Acme.Billing");
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
+
+        var ex = await Assert.ThrowsAsync<BonesException>(() => Sut.ExecuteAsync(_billing, Ct));
+
+        Assert.Contains("Directory.Build.props' not found", ex.Message);
+        Assert.Contains("test framework", ex.Message);
+        Assert.False(Directory.Exists(_repo.Layout.TestsDir(_billing)));
+        Assert.Empty(_dotnet.Calls);
     }
 
     [Fact]

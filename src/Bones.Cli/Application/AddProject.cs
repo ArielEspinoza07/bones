@@ -21,8 +21,14 @@ public sealed class AddProject(RepositoryLayout layout, RepositoryState state, I
         if (Directory.Exists(projectDir))
             throw new BonesException($"Project '{name}' already exists at '{projectDir}'.");
 
-        if (withTests && Directory.Exists(layout.TestsDir(name)))
-            throw new BonesException($"Test project '{name.TestsName}' already exists at '{layout.TestsDir(name)}'.");
+        if (withTests)
+        {
+            state.RequireTestsBuildProps();
+
+            if (Directory.Exists(layout.TestsDir(name)))
+                throw new BonesException(
+                    $"Test project '{name.TestsName}' already exists at '{layout.TestsDir(name)}'.");
+        }
 
         var projectFile = layout.SrcProjectFile(name);
         var addedToSolution = false;

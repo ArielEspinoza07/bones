@@ -14,6 +14,7 @@ public sealed class AddTests(RepositoryLayout layout, RepositoryState state, IDo
     {
         var solutionFile = state.FindSolutionFile();
         var productionProjectFile = state.RequireProjectFile(ProjectTarget.Production(name));
+        state.RequireTestsBuildProps();
 
         var testsDir = layout.TestsDir(name);
         if (Directory.Exists(testsDir))

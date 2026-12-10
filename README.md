@@ -43,7 +43,7 @@ test project is noticed in CI.
 |---|---|
 | `bones init <name> [--force]` | Creates the repository structure and the solution. Keeps existing files unless `--force` is passed; refuses to run if a solution already exists. |
 | `bones add project <name> [--no-tests]` | Creates `src/<name>` and `tests/<name>.Tests`, and adds both to the solution. `--no-tests` skips the test project, e.g. for abstractions-only packages. |
-| `bones add tests <name>` | Creates the test project for an existing project created with `--no-tests`. |
+| `bones add tests <name>` | Creates the test project for an existing project created with `--no-tests`. Also works in repositories not created by bones, as long as `tests/Directory.Build.props` provides the test framework. |
 | `bones add reference <from> <to>` | Adds a project reference between two projects in `src/`. |
 | `bones add package <id> -p <project> [--version <v>]` | Adds a NuGet package. `-p Acme.Billing` targets `src/`, `-p Acme.Billing.Tests` targets `tests/`. Without `--version` the latest stable version is used. |
 
