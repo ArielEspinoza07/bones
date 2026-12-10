@@ -1,6 +1,9 @@
 # bones
 
 [![CI](https://github.com/ArielEspinoza07/bones/actions/workflows/ci.yml/badge.svg)](https://github.com/ArielEspinoza07/bones/actions/workflows/ci.yml)
+[![NuGet Version](https://img.shields.io/nuget/v/Bones.Cli)](https://www.nuget.org/packages/Bones.Cli)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/Bones.Cli)](https://www.nuget.org/packages/Bones.Cli)
+[![License](https://img.shields.io/github/license/ArielEspinoza07/bones)](LICENSE)
 
 A .NET global tool that scaffolds the skeleton of .NET repositories — single- or multi-package — following the
 conventions most .NET libraries use: `src/` + `tests/`, one test project per package, central package management
