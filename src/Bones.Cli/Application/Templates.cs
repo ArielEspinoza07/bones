@@ -46,13 +46,15 @@ internal static class Templates
 
         """;
 
+    // One unlabeled ItemGroup: 'dotnet add package' appends every new PackageVersion to the first group it finds,
+    // so a label such as "Testing" would end up on production packages too.
     public static string PackagesProps(IEnumerable<(PackageId Id, string Version)> testPackages) => $"""
         <Project>
           <PropertyGroup>
             <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
           </PropertyGroup>
 
-          <ItemGroup Label="Testing">
+          <ItemGroup>
         {Lines(testPackages.Select(p => $"""    <PackageVersion Include="{p.Id}" Version="{p.Version}" />"""))}
           </ItemGroup>
         </Project>

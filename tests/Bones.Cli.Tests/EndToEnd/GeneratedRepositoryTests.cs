@@ -82,6 +82,7 @@ public sealed class GeneratedRepositoryTests : IDisposable
         var project = File.ReadAllText(Path.Combine(_repo.Root, "src", "Acme.Billing", "Acme.Billing.csproj"));
         Assert.Contains("""<PackageVersion Include="Serilog" Version="4.2.0" />""", packagesProps);
         Assert.Contains("""<PackageReference Include="Serilog" />""", project);
+        Assert.DoesNotContain("Label=", packagesProps); // the SDK appends to the first group, whatever its label
     }
 
     private async Task Bones(params string[] args)
