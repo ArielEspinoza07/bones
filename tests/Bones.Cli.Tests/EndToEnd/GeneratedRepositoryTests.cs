@@ -1,0 +1,121 @@
+using System.Diagnostics;
+using Bones.Cli.Cli;
+using Bones.Cli.Tests.Support;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Bones.Cli.Tests.EndToEnd;
+
+/// <summary>
+/// Drives bones against the real SDK in a temporary directory and checks that the result builds and tests.
+/// Slow and needs NuGet access; exclude with: dotnet test -- --filter-not-trait "Category=EndToEnd"
+/// </summary>
+[Trait("Category", "EndToEnd")]
+public sealed class GeneratedRepositoryTests : IDisposable
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private readonly TempRepository _repo = new();
+
+    [Fact]
+    public async Task A_generated_multi_package_repository_builds_and_runs_its_tests()
+    {
+        await Bones("init", "Acme");
+        await Bones("add", "project", "Acme.Abstractions", "--no-tests");
+        await Bones("add", "project", "Acme.Billing");
+        await Bones("add", "reference", "Acme.Billing", "Acme.Abstractions");
+
+        _repo.WithFile(Path.Combine("src", "Acme.Abstractions", "IClock.cs"), """
+            namespace Acme.Abstractions;
+
+            public interface IClock
+            {
+                DateTimeOffset Now { get; }
+            }
+            """);
+        _repo.WithFile(Path.Combine("src", "Acme.Billing", "Invoice.cs"), """
+            using Acme.Abstractions;
+
+            namespace Acme.Billing;
+
+            public sealed class Invoice(IClock clock)
+            {
+                public DateTimeOffset IssuedAt { get; } = clock.Now;
+            }
+            """);
+        _repo.WithFile(Path.Combine("tests", "Acme.Billing.Tests", "InvoiceTests.cs"), """
+            using Acme.Abstractions;
+
+            namespace Acme.Billing.Tests;
+
+            public class InvoiceTests
+            {
+                private sealed class FixedClock(DateTimeOffset now) : IClock
+                {
+                    public DateTimeOffset Now => now;
+                }
+
+                [Fact]
+                public void Is_issued_at_the_current_time()
+                {
+                    var now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+                    Assert.Equal(now, new Invoice(new FixedClock(now)).IssuedAt);
+                }
+            }
+            """);
+
+        await Dotnet("build");
+        var testOutput = await Dotnet("test", "--no-build");
+
+        Assert.Contains("succeeded: 1", testOutput);
+    }
+
+    [Fact]
+    public async Task Adding_a_package_records_its_version_centrally()
+    {
+        await Bones("init", "Acme");
+        await Bones("add", "project", "Acme.Billing");
+
+        await Bones("add", "package", "Serilog", "-p", "Acme.Billing", "--version", "4.2.0");
+
+        var packagesProps = File.ReadAllText(_repo.Layout.PackagesPropsFile);
+        var project = File.ReadAllText(Path.Combine(_repo.Root, "src", "Acme.Billing", "Acme.Billing.csproj"));
+        Assert.Contains("""<PackageVersion Include="Serilog" Version="4.2.0" />""", packagesProps);
+        Assert.Contains("""<PackageReference Include="Serilog" />""", project);
+    }
+
+    private async Task Bones(params string[] args)
+    {
+        await using var services = new ServiceCollection().AddBones(_repo.Root).BuildServiceProvider();
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exitCode = await BonesCli.RunAsync(args, services, output, error, Ct);
+
+        Assert.True(exitCode == 0, $"'bones {string.Join(' ', args)}' failed ({exitCode}):\n{output}{error}");
+    }
+
+    private async Task<string> Dotnet(params string[] args)
+    {
+        var startInfo = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = _repo.Root,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            Environment = { ["DOTNET_NOLOGO"] = "1" },
+        };
+        foreach (var arg in args)
+            startInfo.ArgumentList.Add(arg);
+
+        using var process = Process.Start(startInfo)!;
+        var stdout = process.StandardOutput.ReadToEndAsync(Ct);
+        var stderr = process.StandardError.ReadToEndAsync(Ct);
+        await process.WaitForExitAsync(Ct);
+        var output = await stdout + await stderr;
+
+        Assert.True(process.ExitCode == 0, $"'dotnet {string.Join(' ', args)}' failed ({process.ExitCode}):\n{output}");
+        return output;
+    }
+
+    public void Dispose() => _repo.Dispose();
+}
