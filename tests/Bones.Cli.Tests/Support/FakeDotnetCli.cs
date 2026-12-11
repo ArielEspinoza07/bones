@@ -18,6 +18,9 @@ public sealed class FakeDotnetCli : IDotnetCli
 {
     public const string Sdk = "10.0.404";
 
+    /// <summary>The version <see cref="GetSdkVersionAsync"/> reports.</summary>
+    public string SdkVersion { get; init; } = Sdk;
+
     private readonly List<object> _calls = [];
 
     public IReadOnlyList<object> Calls => _calls;
@@ -30,7 +33,7 @@ public sealed class FakeDotnetCli : IDotnetCli
     };
 
     public Task<SdkVersion> GetSdkVersionAsync(CancellationToken ct) =>
-        Record(new GotSdkVersion(), SdkVersion.Parse(Sdk));
+        Record(new GotSdkVersion(), Bones.Cli.Domain.SdkVersion.Parse(SdkVersion));
 
     public Task<string> GetLatestPackageVersionAsync(PackageId package, CancellationToken ct)
     {

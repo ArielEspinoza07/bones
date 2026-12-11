@@ -6,10 +6,12 @@ public class SdkVersionTests
 {
     [Theory]
     [InlineData("10.0.404", "net10.0")]
-    [InlineData("9.0.100", "net9.0")]
-    [InlineData("11.0.100-preview.1.25120.13", "net11.0")]
-    [InlineData("10.1.100-rc.2", "net10.1")]
-    public void Derives_the_target_framework(string raw, string targetFramework)
+    [InlineData("11.0.101", "net10.0")]
+    [InlineData("11.0.100-preview.1.25120.13", "net10.0")]
+    [InlineData("9.0.100", "net8.0")]
+    [InlineData("12.0.100", "net12.0")]
+    [InlineData("10.1.100-rc.2", "net10.0")]
+    public void Targets_the_latest_lts_framework_the_sdk_builds(string raw, string targetFramework)
     {
         var sdk = SdkVersion.Parse(raw);
 

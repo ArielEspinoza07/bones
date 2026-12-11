@@ -13,6 +13,7 @@ public sealed class BonesCliTests : IDisposable
 
     private readonly TempRepository _repo = new();
     private readonly FakeDotnetCli _dotnet = new();
+    private readonly FakeGit _git = new();
 
     public BonesCliTests()
     {
@@ -32,6 +33,44 @@ public sealed class BonesCliTests : IDisposable
         Assert.Equal(0, exitCode);
         Assert.Contains($"wrote    {Path.Combine("tests", "Directory.Build.props")}", output);
         Assert.Contains("Initialized repository 'Acme' (Acme.slnx).", output);
+    }
+
+    [Fact]
+    public async Task Init_takes_the_author_and_license_options()
+    {
+        File.Delete(_repo.Layout.BuildPropsFile);
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
+
+        var (exitCode, output, _) = await Run("init", "Acme", "--author", "Acme Corp", "--license", "none");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("<Authors>Acme Corp</Authors>", File.ReadAllText(_repo.Layout.SrcBuildPropsFile));
+        Assert.False(File.Exists(_repo.Layout.LicenseFile));
+        Assert.Contains("Created a git repository on branch 'main'.", output);
+        Assert.DoesNotContain("Warning", output);
+    }
+
+    [Fact]
+    public async Task Init_warns_when_there_is_no_author()
+    {
+        File.Delete(_repo.Layout.BuildPropsFile);
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
+        _git.UserName = null;
+
+        var (exitCode, output, _) = await Run("init", "Acme");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("Warning: no package author.", output);
+        Assert.Contains(Path.Combine("src", "Directory.Build.props"), output);
+    }
+
+    [Fact]
+    public async Task Init_rejects_an_unknown_license()
+    {
+        var (exitCode, _, error) = await Run("init", "Acme", "--license", "gpl");
+
+        Assert.Equal(1, exitCode);
+        Assert.Contains("gpl", error);
     }
 
     [Fact]
@@ -185,6 +224,7 @@ public sealed class BonesCliTests : IDisposable
             .AddBones(_repo.Root)
             .AddSingleton<IDotnetCli>(_dotnet)
             .AddSingleton<IGitHubActions>(new FakeGitHubActions())
+            .AddSingleton<IGit>(_git)
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         var output = new StringWriter();

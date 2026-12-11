@@ -5,14 +5,38 @@ using Bones.Cli.Domain;
 
 namespace Bones.Cli.Infrastructure;
 
+/// <param name="Output">Trimmed standard output.</param>
+/// <param name="Error">Trimmed standard error.</param>
+public sealed record ProcessResult(int ExitCode, string Output, string Error);
+
 /// <summary>
-/// Runs an external tool with captured output. A non-zero exit code becomes a <see cref="BonesException"/>
-/// carrying the tool's output; cancellation kills the whole process tree.
+/// Runs an external tool with captured output. Cancellation kills the whole process tree; a tool that cannot be
+/// started becomes a <see cref="BonesException"/>.
 /// </summary>
 public sealed class ProcessRunner
 {
+    /// <summary>Runs a tool; a non-zero exit code becomes a <see cref="BonesException"/> carrying its output.</summary>
     /// <returns>Trimmed standard output.</returns>
     public async Task<string> RunAsync(
+        string executable,
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string> environment,
+        CancellationToken ct)
+    {
+        var result = await ExecuteAsync(executable, workingDirectory, arguments, environment, ct);
+
+        if (result.ExitCode != 0)
+            throw new BonesException(
+                $"'{executable} {string.Join(' ', arguments)}' failed with exit code {result.ExitCode}."
+                + Environment.NewLine
+                + string.Join(Environment.NewLine, result.Error, result.Output).Trim());
+
+        return result.Output;
+    }
+
+    /// <summary>Runs a tool and returns its exit code, for tools whose non-zero codes are answers, not failures.</summary>
+    public async Task<ProcessResult> ExecuteAsync(
         string executable,
         string workingDirectory,
         IReadOnlyList<string> arguments,
@@ -48,16 +72,7 @@ public sealed class ProcessRunner
             throw;
         }
 
-        var output = await stdout;
-        var error = await stderr;
-
-        if (process.ExitCode != 0)
-            throw new BonesException(
-                $"'{executable} {string.Join(' ', arguments)}' failed with exit code {process.ExitCode}."
-                + Environment.NewLine
-                + string.Join(Environment.NewLine, error.Trim(), output.Trim()).Trim());
-
-        return output.Trim();
+        return new ProcessResult(process.ExitCode, (await stdout).Trim(), (await stderr).Trim());
     }
 
     private static Process Start(ProcessStartInfo startInfo, string executable)

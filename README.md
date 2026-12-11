@@ -49,7 +49,7 @@ test project is noticed in CI.
 
 | Command | What it does |
 |---|---|
-| `bones init <name> [--force]` | Creates the repository structure and the solution. Keeps existing files unless `--force` is passed; refuses to run if a solution already exists. |
+| `bones init <name> [--author <name>] [--license mit\|none] [--force]` | Creates the repository structure, the solution and, unless the directory is already in one, a git repository on branch `main`. The package author comes from `--author` or `git config user.name`; `--license` defaults to `mit` (a `LICENSE` file and `PackageLicenseExpression`), `none` writes neither. Keeps existing files unless `--force` is passed; refuses to run if a solution already exists. |
 | `bones add project <name> [--no-tests]` | Creates `src/<name>` and `tests/<name>.Tests`, and adds both to the solution. `--no-tests` skips the test project, e.g. for abstractions-only packages. |
 | `bones add tests <name>` | Creates the test project for an existing project created with `--no-tests`. Also works in repositories not created by bones, as long as `tests/Directory.Build.props` provides the test framework. |
 | `bones add test-framework` | For repositories not created by bones: writes `tests/Directory.Build.props` (xunit.v3 on Microsoft.Testing.Platform), pins the test package versions in `Directory.Packages.props` and sets the test runner in `global.json`. Requires central package management and refuses to run when `tests/` already has projects, since the shared settings would change their framework. |
@@ -64,16 +64,19 @@ Run `bones <command> --help` for details.
 acme/
 ├─ Acme.slnx
 ├─ global.json                # installed SDK + Microsoft.Testing.Platform runner
-├─ Directory.Build.props      # target framework, nullable, implicit usings, warnings as errors
+├─ Directory.Build.props      # target framework (latest LTS), nullable, analyzers, warnings as errors
 ├─ Directory.Packages.props   # central package management: every version lives here
-├─ .gitignore, .editorconfig  # from the SDK templates
-├─ README.md
+├─ .gitignore, .editorconfig  # from the SDK templates; underscores allowed in test names
+├─ .gitattributes             # LF line endings on every OS
+├─ LICENSE                    # MIT, unless --license none
+├─ README.md                  # included in every package
 ├─ .github/
 │  ├─ dependabot.yml          # keeps actions, NuGet packages and the SDK up to date
 │  └─ workflows/
 │     ├─ ci.yml               # build, format check and tests on every push and PR
 │     └─ publish.yml          # on a v* tag: pack, push to GitHub Packages and nuget.org, create a release
 ├─ src/
+│  ├─ Directory.Build.props   # package metadata, SourceLink, symbols, XML docs, InternalsVisibleTo the tests
 │  └─ Acme.Billing/
 │     └─ Acme.Billing.csproj
 └─ tests/
@@ -82,7 +85,8 @@ acme/
       └─ Acme.Billing.Tests.csproj
 ```
 
-Nothing is pinned inside bones: the target framework comes from the installed SDK, test package versions are
+Nothing is pinned inside bones: the target framework is the latest LTS release the installed SDK builds (SDK 10
+and 11 both target `net10.0`, so applications on the LTS runtime can use the packages), test package versions are
 resolved from your configured NuGet sources (including private feeds in `nuget.config`), and GitHub Actions are
 resolved to their latest major tag when you run `bones init`. `init` therefore needs network access and `git`.
 
@@ -126,8 +130,8 @@ The code follows a light clean architecture inside a single project:
 | Folder | Responsibility |
 |---|---|
 | `Domain/` | Value objects and repository conventions. No I/O. |
-| `Application/` | Use cases. Talk to the SDK only through `IDotnetCli`. |
-| `Infrastructure/` | `DotnetCli`, the process-based SDK adapter. |
+| `Application/` | Use cases. Talk to the SDK, git and GitHub only through `IDotnetCli`, `IGit` and `IGitHubActions`. |
+| `Infrastructure/` | `DotnetCli`, `Git` and `GitHubActions`, the process- and HTTP-based adapters. |
 | `Cli/` | Command definitions, dependency injection and error reporting. |
 
 ## License

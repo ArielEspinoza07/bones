@@ -30,8 +30,10 @@ public sealed class GeneratedRepositoryTests : IDisposable
         _repo.WithFile(Path.Combine("src", "Acme.Abstractions", "IClock.cs"), """
             namespace Acme.Abstractions;
 
+            /// <summary>Provides the current time.</summary>
             public interface IClock
             {
+                /// <summary>The current time.</summary>
                 DateTimeOffset Now { get; }
             }
             """);
@@ -40,8 +42,11 @@ public sealed class GeneratedRepositoryTests : IDisposable
 
             namespace Acme.Billing;
 
+            /// <summary>An invoice.</summary>
+            /// <param name="clock">Provides the issue time.</param>
             public sealed class Invoice(IClock clock)
             {
+                /// <summary>When the invoice was issued.</summary>
                 public DateTimeOffset IssuedAt { get; } = clock.Now;
             }
             """);
@@ -74,6 +79,11 @@ public sealed class GeneratedRepositoryTests : IDisposable
         var testOutput = await Dotnet("test", "--configuration", "Release", "--no-build");
 
         Assert.Contains("succeeded: 1", testOutput);
+
+        // A git repository whose files use LF, also those the SDK edited on Windows.
+        Assert.True(Directory.Exists(Path.Combine(_repo.Root, ".git")));
+        foreach (var file in new[] { "Acme.slnx", ".editorconfig", ".gitignore", Path.Combine("src", "Acme.Billing", "Acme.Billing.csproj") })
+            Assert.DoesNotContain("\r\n", File.ReadAllText(Path.Combine(_repo.Root, file)));
     }
 
     [Fact]
@@ -86,6 +96,13 @@ public sealed class GeneratedRepositoryTests : IDisposable
 
         var packages = Directory.GetFiles(Path.Combine(_repo.Root, "nupkgs")).Select(Path.GetFileName).Order();
         Assert.Equal(["Acme.Billing.1.0.0.nupkg", "Acme.Billing.1.0.0.snupkg"], packages);
+
+        // The package carries the README, the MIT license expression and the XML documentation.
+        using var package = System.IO.Compression.ZipFile.OpenRead(Path.Combine(_repo.Root, "nupkgs", "Acme.Billing.1.0.0.nupkg"));
+        Assert.Contains(package.Entries, e => e.FullName == "README.md");
+        Assert.Contains(package.Entries, e => e.FullName == "lib/net10.0/Acme.Billing.xml");
+        using var nuspec = new StreamReader(package.GetEntry("Acme.Billing.nuspec")!.Open());
+        Assert.Contains("<license type=\"expression\">MIT</license>", await nuspec.ReadToEndAsync(Ct));
     }
 
     [Fact]

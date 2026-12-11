@@ -12,10 +12,13 @@ public sealed class RepositoryLayout
 
     public string BuildPropsFile => Path.Combine(Root, "Directory.Build.props");
     public string PackagesPropsFile => Path.Combine(Root, "Directory.Packages.props");
+    public string SrcBuildPropsFile => Path.Combine(SrcRoot, "Directory.Build.props");
     public string TestsBuildPropsFile => Path.Combine(TestsRoot, "Directory.Build.props");
     public string GlobalJsonFile => Path.Combine(Root, "global.json");
     public string GitignoreFile => Path.Combine(Root, ".gitignore");
     public string EditorConfigFile => Path.Combine(Root, ".editorconfig");
+    public string GitAttributesFile => Path.Combine(Root, ".gitattributes");
+    public string LicenseFile => Path.Combine(Root, "LICENSE");
     public string ReadmeFile => Path.Combine(Root, "README.md");
 
     public string WorkflowsDir => Path.Combine(Root, ".github", "workflows");

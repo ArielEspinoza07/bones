@@ -17,6 +17,8 @@ public static class ServiceRegistration
             .AddSingleton<ProcessRunner>()
             .AddSingleton<IDotnetCli, DotnetCli>()
             .AddSingleton<IGitHubActions, GitHubActions>()
+            .AddSingleton<IGit, Git>()
+            .AddSingleton(TimeProvider.System)
             .AddTransient<InitRepository>()
             .AddTransient<AddProject>()
             .AddTransient<AddTests>()

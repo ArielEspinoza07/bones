@@ -50,5 +50,12 @@ public sealed class TempRepository : IDisposable
         return path;
     }
 
-    public void Dispose() => Directory.Delete(Root, recursive: true);
+    public void Dispose()
+    {
+        // git marks object files read-only, which Directory.Delete refuses to remove on Windows.
+        foreach (var file in Directory.EnumerateFiles(Root, "*", SearchOption.AllDirectories))
+            File.SetAttributes(file, FileAttributes.Normal);
+
+        Directory.Delete(Root, recursive: true);
+    }
 }

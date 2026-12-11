@@ -44,30 +44,34 @@ public sealed class DotnetCli(ProcessRunner runner, RepositoryLayout layout) : I
     }
 
     public Task NewSolutionAsync(SolutionName name, CancellationToken ct) =>
-        RunAsync(ct, "new", "sln", "--name", name.Value, "--format", "slnx", "--output", layout.Root);
+        WritingAsync([layout.SolutionFile(name)], ct, "new", "sln", "--name", name.Value, "--format", "slnx", "--output", layout.Root);
 
     public Task NewGitignoreAsync(CancellationToken ct) =>
-        RunAsync(ct, "new", "gitignore", "--output", layout.Root, "--force");
+        WritingAsync([layout.GitignoreFile], ct, "new", "gitignore", "--output", layout.Root, "--force");
 
     public Task NewEditorConfigAsync(CancellationToken ct) =>
-        RunAsync(ct, "new", "editorconfig", "--output", layout.Root, "--force");
+        WritingAsync([layout.EditorConfigFile], ct, "new", "editorconfig", "--output", layout.Root, "--force");
 
     public Task AddToSolutionAsync(string solutionFile, string projectFile, string solutionFolder, CancellationToken ct) =>
-        RunAsync(ct, "sln", solutionFile, "add", projectFile, "--solution-folder", solutionFolder);
+        WritingAsync([solutionFile], ct, "sln", solutionFile, "add", projectFile, "--solution-folder", solutionFolder);
 
     public Task RemoveFromSolutionAsync(string solutionFile, string projectFile, CancellationToken ct) =>
-        RunAsync(ct, "sln", solutionFile, "remove", projectFile);
+        WritingAsync([solutionFile], ct, "sln", solutionFile, "remove", projectFile);
 
     public Task AddProjectReferenceAsync(string fromProjectFile, string toProjectFile, CancellationToken ct) =>
-        RunAsync(ct, "add", fromProjectFile, "reference", toProjectFile);
+        WritingAsync([fromProjectFile], ct, "add", fromProjectFile, "reference", toProjectFile);
 
     public Task AddPackageAsync(string projectFile, PackageId package, string? version, CancellationToken ct) =>
         version is null
-            ? RunAsync(ct, "add", projectFile, "package", package.Value)
-            : RunAsync(ct, "add", projectFile, "package", package.Value, "--version", version);
+            ? WritingAsync([projectFile, layout.PackagesPropsFile], ct, "add", projectFile, "package", package.Value)
+            : WritingAsync([projectFile, layout.PackagesPropsFile], ct, "add", projectFile, "package", package.Value, "--version", version);
 
     private Task<string> RunAsync(CancellationToken ct, params string[] arguments) =>
         runner.RunAsync("dotnet", layout.Root, arguments, Environment, ct);
+
+    // Commands that create or edit files: keep the LF line endings of the repository.
+    private Task WritingAsync(IReadOnlyList<string> files, CancellationToken ct, params string[] arguments) =>
+        LineEndings.KeepLfAsync(files, () => RunAsync(ct, arguments), ct);
 
     private static Version? ParseStableVersion(string? raw)
     {
