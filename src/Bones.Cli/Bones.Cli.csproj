@@ -5,7 +5,7 @@
 
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>bones</ToolCommandName>
-    <PackageId>Bones.Cli</PackageId>
+    <PackageId>ArielEspinoza.Bones</PackageId>
     <!-- No <Version>: releases take it from the v* tag (see .github/workflows/publish.yml). -->
     <Authors>Ariel Espinoza</Authors>
     <Description>CLI for creating the skeleton of .NET repositories (single- or multi-package)</Description>

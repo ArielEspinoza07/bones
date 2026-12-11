@@ -1,8 +1,8 @@
 # bones
 
 [![CI](https://github.com/ArielEspinoza07/bones/actions/workflows/ci.yml/badge.svg)](https://github.com/ArielEspinoza07/bones/actions/workflows/ci.yml)
-[![NuGet Version](https://img.shields.io/nuget/v/Bones.Cli)](https://www.nuget.org/packages/Bones.Cli)
-[![NuGet Downloads](https://img.shields.io/nuget/dt/Bones.Cli)](https://www.nuget.org/packages/Bones.Cli)
+[![NuGet Version](https://img.shields.io/nuget/v/ArielEspinoza.Bones)](https://www.nuget.org/packages/ArielEspinoza.Bones)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/ArielEspinoza.Bones)](https://www.nuget.org/packages/ArielEspinoza.Bones)
 [![License](https://img.shields.io/github/license/ArielEspinoza07/bones)](https://github.com/ArielEspinoza07/bones/blob/main/LICENSE)
 
 A .NET global tool that scaffolds the skeleton of .NET repositories — single- or multi-package — following the
@@ -11,16 +11,21 @@ and shared build settings.
 
 ## Install
 
-bones is not published on NuGet yet. Build and install it from source:
+```bash
+dotnet tool install --global ArielEspinoza.Bones
+```
+
+Requires the .NET 10 SDK or later. Versions up to 0.1.0 were published as `Bones.Cli`; uninstall it first with
+`dotnet tool uninstall --global Bones.Cli`.
+
+To build and install it from source:
 
 ```bash
 git clone https://github.com/ArielEspinoza07/bones.git
 cd bones
 dotnet pack src/Bones.Cli -c Release -o artifacts
-dotnet tool install --global Bones.Cli --add-source ./artifacts
+dotnet tool install --global ArielEspinoza.Bones --add-source ./artifacts
 ```
-
-Requires the .NET 10 SDK or later.
 
 ## Usage
 
