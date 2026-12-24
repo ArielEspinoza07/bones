@@ -108,6 +108,27 @@ public sealed class InitRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Generates_a_ci_workflow_that_checks_formatting_apart_from_the_tests()
+    {
+        await Sut.ExecuteAsync(_name, new InitOptions(), Ct);
+
+        var ci = File.ReadAllText(_repo.Layout.CiWorkflowFile).ReplaceLineEndings("\n");
+        var formatStart = ci.IndexOf("\n  format:\n", StringComparison.Ordinal);
+        var testStart = ci.IndexOf("\n  test:\n", StringComparison.Ordinal);
+        Assert.True(formatStart >= 0 && testStart > formatStart, ci);
+
+        var format = ci[formatStart..testStart];
+        Assert.Contains("dotnet format --verify-no-changes --no-restore", format);
+        Assert.DoesNotContain("dotnet build", format);
+        Assert.DoesNotContain("dotnet test", format);
+
+        var test = ci[testStart..];
+        Assert.Contains("dotnet build --configuration Release --no-restore", test);
+        Assert.Contains("dotnet test --configuration Release --no-build", test);
+        Assert.DoesNotContain("dotnet format", test);
+    }
+
+    [Fact]
     public async Task Uses_the_annotated_tag_message_as_release_notes()
     {
         await Sut.ExecuteAsync(_name, new InitOptions(), Ct);

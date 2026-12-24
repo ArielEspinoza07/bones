@@ -212,7 +212,25 @@ internal static class Templates
           contents: read
 
         jobs:
-          build-and-test:
+          format:
+            runs-on: ubuntu-latest
+
+            steps:
+              - name: Checkout repository
+                uses: {{{Uses(CheckoutAction, actionVersions)}}}
+
+              - name: Setup .NET
+                uses: {{{Uses(SetupDotnetAction, actionVersions)}}}
+                with:
+                  global-json-file: global.json
+
+              - name: Restore dependencies
+                run: dotnet restore
+
+              - name: Check code formatting
+                run: dotnet format --verify-no-changes --no-restore
+
+          test:
             runs-on: ubuntu-latest
 
             steps:
@@ -229,9 +247,6 @@ internal static class Templates
 
               - name: Build
                 run: dotnet build --configuration Release --no-restore
-
-              - name: Check code formatting
-                run: dotnet format --verify-no-changes --no-restore
 
               - name: Run tests
                 run: dotnet test --configuration Release --no-build
