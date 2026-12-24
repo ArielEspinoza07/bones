@@ -9,6 +9,27 @@ permissions:
   contents: read
 
 jobs:
+  format:
+    name: Check code formatting
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Check code formatting
+        run: dotnet format --verify-no-changes --no-restore
+
   build:
     name: Build and test (${{ matrix.os }})
     strategy:
@@ -34,9 +55,6 @@ jobs:
 
       - name: Build
         run: dotnet build --no-restore --configuration Release
-
-      - name: Check code formatting
-        run: dotnet format --verify-no-changes --no-restore
 
       # Includes the end-to-end tests: they generate a repository with the real SDK and NuGet.
       - name: Test
