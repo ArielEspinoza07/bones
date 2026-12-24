@@ -76,7 +76,7 @@ acme/
 │     ├─ ci.yml               # build, format check and tests on every push and PR
 │     └─ publish.yml          # on a v* tag: pack, push to GitHub Packages and nuget.org, create a release
 ├─ src/
-│  ├─ Directory.Build.props   # package metadata, SourceLink, symbols, XML docs, InternalsVisibleTo the tests
+│  ├─ Directory.Build.props   # package metadata (project URL from the git remote), SourceLink, symbols, XML docs, InternalsVisibleTo the tests
 │  └─ Acme.Billing/
 │     └─ Acme.Billing.csproj
 └─ tests/

@@ -102,7 +102,27 @@ public sealed class GeneratedRepositoryTests : IDisposable
         Assert.Contains(package.Entries, e => e.FullName == "README.md");
         Assert.Contains(package.Entries, e => e.FullName == "lib/net10.0/Acme.Billing.xml");
         using var nuspec = new StreamReader(package.GetEntry("Acme.Billing.nuspec")!.Open());
-        Assert.Contains("<license type=\"expression\">MIT</license>", await nuspec.ReadToEndAsync(Ct));
+        var metadata = await nuspec.ReadToEndAsync(Ct);
+        Assert.Contains("<license type=\"expression\">MIT</license>", metadata);
+
+        // Without a git remote there is no URL to link to.
+        Assert.DoesNotContain("<projectUrl>", metadata);
+    }
+
+    [Fact]
+    public async Task Packages_link_to_the_repository_of_the_git_remote()
+    {
+        await Bones("init", "Acme");
+        await Bones("add", "project", "Acme.Billing");
+        await Run("git", "remote", "add", "origin", "https://github.com/acme/billing.git");
+
+        await Dotnet("pack", "src/Acme.Billing", "--configuration", "Release", "--output", "nupkgs");
+
+        using var package = System.IO.Compression.ZipFile.OpenRead(Path.Combine(_repo.Root, "nupkgs", "Acme.Billing.1.0.0.nupkg"));
+        using var nuspec = new StreamReader(package.GetEntry("Acme.Billing.nuspec")!.Open());
+        var metadata = await nuspec.ReadToEndAsync(Ct);
+        Assert.Contains("<projectUrl>https://github.com/acme/billing</projectUrl>", metadata);
+        Assert.Contains("url=\"https://github.com/acme/billing.git\"", metadata);
     }
 
     [Fact]
@@ -203,9 +223,11 @@ public sealed class GeneratedRepositoryTests : IDisposable
         return (exitCode, output.ToString(), error.ToString());
     }
 
-    private async Task<string> Dotnet(params string[] args)
+    private Task<string> Dotnet(params string[] args) => Run("dotnet", args);
+
+    private async Task<string> Run(string fileName, params string[] args)
     {
-        var startInfo = new ProcessStartInfo("dotnet")
+        var startInfo = new ProcessStartInfo(fileName)
         {
             WorkingDirectory = _repo.Root,
             RedirectStandardOutput = true,
@@ -221,7 +243,7 @@ public sealed class GeneratedRepositoryTests : IDisposable
         await process.WaitForExitAsync(Ct);
         var output = await stdout + await stderr;
 
-        Assert.True(process.ExitCode == 0, $"'dotnet {string.Join(' ', args)}' failed ({process.ExitCode}):\n{output}");
+        Assert.True(process.ExitCode == 0, $"'{fileName} {string.Join(' ', args)}' failed ({process.ExitCode}):\n{output}");
         return output;
     }
 

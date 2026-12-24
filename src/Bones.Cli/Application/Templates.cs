@@ -81,6 +81,15 @@ internal static class Templates
                 <GenerateDocumentationFile>true</GenerateDocumentationFile>
               </PropertyGroup>
 
+              <!-- The project URL defaults to the repository URL that SourceLink reads from the git remote -->
+              <Target Name="SetPackageProjectUrlFromRepository"
+                      AfterTargets="InitializeSourceControlInformation"
+                      Condition="'$(PackageProjectUrl)' == '' and '$(ScmRepositoryUrl)' != ''">
+                <PropertyGroup>
+                  <PackageProjectUrl>$([System.Text.RegularExpressions.Regex]::Replace('$(ScmRepositoryUrl)', '\.git$', ''))</PackageProjectUrl>
+                </PropertyGroup>
+              </Target>
+
               <ItemGroup>
                 <None Include="$(MSBuildThisFileDirectory)..\README.md" Pack="true" PackagePath="\" />
                 <!-- Each package is tested by its own <Package>.Tests project -->

@@ -267,6 +267,8 @@ public sealed class InitRepositoryTests : IDisposable
         Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", srcProps);
         Assert.Contains("""<None Include="$(MSBuildThisFileDirectory)..\README.md" Pack="true" PackagePath="\" />""", srcProps);
         Assert.Contains("<PublishRepositoryUrl>true</PublishRepositoryUrl>", srcProps);
+        Assert.Contains("<Target Name=\"SetPackageProjectUrlFromRepository\"", srcProps);
+        Assert.Contains("Condition=\"'$(PackageProjectUrl)' == '' and '$(ScmRepositoryUrl)' != ''\"", srcProps);
         Assert.Contains("<GenerateDocumentationFile>true</GenerateDocumentationFile>", srcProps);
         Assert.Contains("""<InternalsVisibleTo Include="$(AssemblyName).Tests" />""", srcProps);
         Assert.DoesNotContain("<IncludeSymbols>", File.ReadAllText(_repo.Layout.BuildPropsFile));
