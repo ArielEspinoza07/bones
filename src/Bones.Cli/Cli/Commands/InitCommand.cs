@@ -1,4 +1,5 @@
 using System.CommandLine;
+using System.CommandLine.Parsing;
 
 using Bones.Cli.Application;
 using Bones.Cli.Domain;
@@ -20,11 +21,16 @@ internal static class InitCommand
         {
             Description = "Package author (default: git config user.name)",
         };
-        var licenseOpt = new Option<PackageLicense>("--license")
+
+        // Parsed by hand, with the default in the description: the parser would print the enum values and the default
+        // as declared (Mit), and name the enum type in its error, but they are typed lowercase.
+        var licenseOpt = new Option<PackageLicense?>("--license")
         {
-            Description = "Package license: 'mit' writes LICENSE and PackageLicenseExpression; 'none' writes neither",
-            DefaultValueFactory = _ => PackageLicense.Mit,
+            Description = "Package license (default: mit): 'mit' writes LICENSE and PackageLicenseExpression; 'none' writes neither",
+            HelpName = "mit|none",
+            CustomParser = ParseLicense,
         };
+        licenseOpt.CompletionSources.Add("mit", "none");
 
         var command = new Command("init", "Create the root structure of a new repository")
         {
@@ -37,7 +43,7 @@ internal static class InitCommand
             var options = new InitOptions(
                 parseResult.GetValue(forceOpt),
                 parseResult.GetValue(authorOpt),
-                parseResult.GetValue(licenseOpt));
+                parseResult.GetValue(licenseOpt) ?? PackageLicense.Mit);
 
             var result = await services.GetRequiredService<InitRepository>().ExecuteAsync(name, options, ct);
 
@@ -61,5 +67,24 @@ internal static class InitCommand
         });
 
         return command;
+    }
+
+    private static PackageLicense? ParseLicense(ArgumentResult result)
+    {
+        // A missing value is already reported by the parser's arity check.
+        if (result.Tokens.Count == 0)
+            return null;
+
+        var value = result.Tokens[0].Value;
+        switch (value.ToLowerInvariant())
+        {
+            case "mit":
+                return PackageLicense.Mit;
+            case "none":
+                return PackageLicense.None;
+            default:
+                result.AddError($"Unknown license '{value}'; use 'mit' or 'none'.");
+                return null;
+        }
     }
 }

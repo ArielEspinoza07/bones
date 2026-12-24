@@ -70,7 +70,44 @@ public sealed class BonesCliTests : IDisposable
         var (exitCode, _, error) = await Run("init", "Acme", "--license", "gpl");
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("gpl", error);
+        Assert.StartsWith("Error: Unknown license 'gpl'; use 'mit' or 'none'.", error);
+        Assert.False(File.Exists(_repo.Layout.LicenseFile));
+    }
+
+    [Fact]
+    public async Task Init_defaults_to_the_mit_license()
+    {
+        File.Delete(_repo.Layout.BuildPropsFile);
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
+
+        var (exitCode, _, _) = await Run("init", "Acme");
+
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(_repo.Layout.LicenseFile));
+        Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", File.ReadAllText(_repo.Layout.SrcBuildPropsFile));
+    }
+
+    [Fact]
+    public async Task Init_takes_the_license_in_any_case()
+    {
+        File.Delete(_repo.Layout.BuildPropsFile);
+        File.Delete(_repo.Layout.TestsBuildPropsFile);
+
+        var (exitCode, _, _) = await Run("init", "Acme", "--license", "NONE");
+
+        Assert.Equal(0, exitCode);
+        Assert.False(File.Exists(_repo.Layout.LicenseFile));
+    }
+
+    [Fact]
+    public async Task Init_help_lists_the_licenses_as_they_are_typed()
+    {
+        var (exitCode, output, _) = await Run("init", "--help");
+
+        Assert.Equal(0, exitCode);
+        Assert.Contains("--license <mit|none>", output);
+        Assert.Contains("(default: mit)", output);
+        Assert.DoesNotContain("Mit", output);
     }
 
     [Fact]
